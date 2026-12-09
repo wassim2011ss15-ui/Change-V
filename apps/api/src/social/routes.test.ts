@@ -163,7 +163,12 @@ describe("social API authorization and validation", () => {
   it("rejects attempts to block the authenticated user", async () => {
     const db = fakeDatabase();
     const { app, headers } = await authenticatedApp(db);
-    const response = await app.inject({ method: "POST", url: "/blocks", headers, payload: { userId } });
+    const response = await app.inject({
+      method: "POST",
+      url: "/blocks",
+      headers,
+      payload: { userId },
+    });
     expect(response.statusCode).toBe(400);
     expect(db.block.upsert).not.toHaveBeenCalled();
     await app.close();
@@ -173,15 +178,28 @@ describe("social API authorization and validation", () => {
     const db = fakeDatabase();
     db.user.findFirst.mockResolvedValue({ id: otherUserId });
     const { app, headers } = await authenticatedApp(db);
-    const response = await app.inject({ method: "POST", url: "/blocks", headers, payload: { userId: otherUserId } });
+    const response = await app.inject({
+      method: "POST",
+      url: "/blocks",
+      headers,
+      payload: { userId: otherUserId },
+    });
     expect(response.statusCode).toBe(201);
-    expect(db.block.upsert).toHaveBeenCalledWith(expect.objectContaining({
-      where: { blockerId_blockedId: { blockerId: userId, blockedId: otherUserId } },
-    }));
+    expect(db.block.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { blockerId_blockedId: { blockerId: userId, blockedId: otherUserId } },
+      }),
+    );
     expect(db.friendship.deleteMany).toHaveBeenCalled();
-    expect(db.friendRequest.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { status: "DECLINED" } }));
-    expect(db.exchangeProposal.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { status: "DECLINED" } }));
-    expect(db.conversation.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { status: "CLOSED" } }));
+    expect(db.friendRequest.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: "DECLINED" } }),
+    );
+    expect(db.exchangeProposal.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: "DECLINED" } }),
+    );
+    expect(db.conversation.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: "CLOSED" } }),
+    );
     await app.close();
   });
 
@@ -189,10 +207,14 @@ describe("social API authorization and validation", () => {
     const db = fakeDatabase();
     db.block.findFirst.mockResolvedValue({ id: "existing-block" });
     const { app, headers } = await authenticatedApp(db);
-    const response = await app.inject({ method: "POST", url: "/friend-requests", headers, payload: { recipientId: otherUserId } });
+    const response = await app.inject({
+      method: "POST",
+      url: "/friend-requests",
+      headers,
+      payload: { recipientId: otherUserId },
+    });
     expect(response.statusCode).toBe(403);
     expect(db.friendRequest.create).not.toHaveBeenCalled();
     await app.close();
   });
-
 });

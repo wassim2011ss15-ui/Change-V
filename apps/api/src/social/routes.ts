@@ -69,7 +69,11 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
       where: { blockerId: request.authUser!.id },
       orderBy: { createdAt: "desc" },
       take: 100,
-      select: { blocked: { select: { id: true, profile: { select: { displayName: true, avatarUrl: true } } } } },
+      select: {
+        blocked: {
+          select: { id: true, profile: { select: { displayName: true, avatarUrl: true } } },
+        },
+      },
     });
     return { blocks: blocks.map((entry) => entry.blocked) };
   });
@@ -84,31 +88,47 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
       }
       const blockerId = request.authUser!.id;
       const blockedId = parsed.data.userId;
-      const target = await db.user.findFirst({ where: { id: blockedId, status: "ACTIVE" }, select: { id: true } });
+      const target = await db.user.findFirst({
+        where: { id: blockedId, status: "ACTIVE" },
+        select: { id: true },
+      });
       if (!target) return reply.code(404).send({ error: "User not found." });
       await db.$transaction(async (tx) => {
-        await tx.block.upsert({ where: { blockerId_blockedId: { blockerId, blockedId } }, create: { blockerId, blockedId }, update: {} });
+        await tx.block.upsert({
+          where: { blockerId_blockedId: { blockerId, blockedId } },
+          create: { blockerId, blockedId },
+          update: {},
+        });
         const [userAId, userBId] = orderedUserPair(blockerId, blockedId);
         await tx.friendship.deleteMany({ where: { userAId, userBId } });
         await tx.friendRequest.updateMany({
-          where: { status: "PENDING", OR: [
-            { senderId: blockerId, recipientId: blockedId },
-            { senderId: blockedId, recipientId: blockerId },
-          ] },
+          where: {
+            status: "PENDING",
+            OR: [
+              { senderId: blockerId, recipientId: blockedId },
+              { senderId: blockedId, recipientId: blockerId },
+            ],
+          },
           data: { status: "DECLINED" },
         });
         await tx.exchangeProposal.updateMany({
-          where: { status: "PENDING", OR: [
-            { senderId: blockerId, recipientId: blockedId },
-            { senderId: blockedId, recipientId: blockerId },
-          ] },
+          where: {
+            status: "PENDING",
+            OR: [
+              { senderId: blockerId, recipientId: blockedId },
+              { senderId: blockedId, recipientId: blockerId },
+            ],
+          },
           data: { status: "DECLINED" },
         });
         await tx.conversation.updateMany({
-          where: { status: "OPEN", OR: [
-            { participantAId: blockerId, participantBId: blockedId },
-            { participantAId: blockedId, participantBId: blockerId },
-          ] },
+          where: {
+            status: "OPEN",
+            OR: [
+              { participantAId: blockerId, participantBId: blockedId },
+              { participantAId: blockedId, participantBId: blockerId },
+            ],
+          },
           data: { status: "CLOSED" },
         });
       });
@@ -121,7 +141,9 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
     if (!blockedId.success || blockedId.data === request.authUser!.id) {
       return reply.code(400).send({ error: "Invalid user to unblock." });
     }
-    const result = await db.block.deleteMany({ where: { blockerId: request.authUser!.id, blockedId: blockedId.data } });
+    const result = await db.block.deleteMany({
+      where: { blockerId: request.authUser!.id, blockedId: blockedId.data },
+    });
     if (result.count !== 1) return reply.code(404).send({ error: "Block not found." });
     return { unblocked: true };
   });
@@ -295,10 +317,15 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
       const recipientId = parsed.data.recipientId;
       if (!canSendFriendRequest(senderId, recipientId))
         return reply.code(400).send({ error: "You cannot add yourself." });
-      const activeBlock = await db.block.findFirst({ where: { OR: [
-        { blockerId: senderId, blockedId: recipientId },
-        { blockerId: recipientId, blockedId: senderId },
-      ] }, select: { id: true } });
+      const activeBlock = await db.block.findFirst({
+        where: {
+          OR: [
+            { blockerId: senderId, blockedId: recipientId },
+            { blockerId: recipientId, blockedId: senderId },
+          ],
+        },
+        select: { id: true },
+      });
       if (activeBlock) return reply.code(403).send({ error: "This action is unavailable." });
       const recipient = await db.user.findFirst({
         where: { id: recipientId, status: "ACTIVE" },
@@ -436,10 +463,15 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
       if (!parsed.success) return reply.code(400).send({ error: "Invalid proposal." });
       const senderId = request.authUser!.id;
       const { recipientId, senderOfferId, recipientOfferId } = parsed.data;
-      const activeBlock = await db.block.findFirst({ where: { OR: [
-        { blockerId: senderId, blockedId: recipientId },
-        { blockerId: recipientId, blockedId: senderId },
-      ] }, select: { id: true } });
+      const activeBlock = await db.block.findFirst({
+        where: {
+          OR: [
+            { blockerId: senderId, blockedId: recipientId },
+            { blockerId: recipientId, blockedId: senderId },
+          ],
+        },
+        select: { id: true },
+      });
       if (activeBlock) return reply.code(403).send({ error: "This action is unavailable." });
       if (
         !canSendPrivateProposal(senderId, recipientId, await areFriends(db, senderId, recipientId))

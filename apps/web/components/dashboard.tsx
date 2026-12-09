@@ -248,7 +248,11 @@ export function Dashboard() {
   async function blockUser(id: string) {
     await run(async () => {
       await call("/blocks", { method: "POST", body: JSON.stringify({ userId: id }) });
-      setNotice(ar ? "تم حظر المستخدم وإغلاق المحادثات. يمكنك إلغاء الحظر من القائمة." : "User blocked and conversations closed. You can unblock them from the list.");
+      setNotice(
+        ar
+          ? "تم حظر المستخدم وإغلاق المحادثات. يمكنك إلغاء الحظر من القائمة."
+          : "User blocked and conversations closed. You can unblock them from the list.",
+      );
       setUsers((current) => current.filter((person) => person.id !== id));
       await refresh();
     });
@@ -545,7 +549,11 @@ export function Dashboard() {
                   >
                     {t.report}
                   </button>
-                  <button disabled={busy} onClick={() => void blockUser(user.id)} className={secondary}>
+                  <button
+                    disabled={busy}
+                    onClick={() => void blockUser(user.id)}
+                    className={secondary}
+                  >
                     {t.block}
                   </button>
                 </div>
@@ -670,7 +678,12 @@ export function Dashboard() {
                   >
                     {t.removeFriend}
                   </button>
-                  <button type="button" disabled={busy} className={secondary} onClick={() => void blockUser(friend.id)}>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className={secondary}
+                    onClick={() => void blockUser(friend.id)}
+                  >
                     {t.block}
                   </button>
                 </li>
@@ -681,19 +694,31 @@ export function Dashboard() {
           )}
         </section>
         <section className={section}>
-          <h2 className="mb-4 text-xl font-bold">{t.blockedUsers} ({blocks.length})</h2>
+          <h2 className="mb-4 text-xl font-bold">
+            {t.blockedUsers} ({blocks.length})
+          </h2>
           {blocks.length ? (
             <ul className="space-y-2">
               {blocks.map((person) => (
-                <li key={person.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-800 p-3">
+                <li
+                  key={person.id}
+                  className="flex items-center justify-between gap-2 rounded-xl bg-slate-800 p-3"
+                >
                   <span>{display(person)}</span>
-                  <button type="button" disabled={busy} className={secondary} onClick={() => void unblockUser(person.id)}>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className={secondary}
+                    onClick={() => void unblockUser(person.id)}
+                  >
                     {t.unblock}
                   </button>
                 </li>
               ))}
             </ul>
-          ) : <p className="text-sm text-slate-500">{t.noItems}</p>}
+          ) : (
+            <p className="text-sm text-slate-500">{t.noItems}</p>
+          )}
         </section>
         <section className={section}>
           <h2 className="mb-4 text-xl font-bold">{t.incoming}</h2>
