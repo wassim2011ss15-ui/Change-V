@@ -2,6 +2,12 @@
 
 The social API requires an authenticated CHANGE V session. User search returns public display names and avatar URLs only; it never returns email addresses.
 
+## Public offers
+
+- `GET /offers` — browse published public offers with platform filters and pagination.
+- `POST /offers` — publish a listing after acknowledging platform rules.
+- `PATCH /offers/:id` and `DELETE /offers/:id` — update or remove your own listing.
+
 ## User discovery and friendships
 
 - `GET /users?q=<display-name>&page=1&pageSize=20` — search active users.
