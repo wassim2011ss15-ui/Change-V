@@ -72,6 +72,7 @@ afterEach(() => {
 
 describe("social API authorization and validation", () => {
   it("denies social endpoints without an authenticated session", async () => {
+    process.env.JWT_ACCESS_SECRET = "test-secret-long-enough-for-ci-1234567890";
     const db = fakeDatabase();
     const app = await buildApp({ prismaClient: db as unknown as PrismaClient, logger: false });
     const response = await app.inject({ method: "GET", url: "/friends" });
