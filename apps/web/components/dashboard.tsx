@@ -303,7 +303,7 @@ export function Dashboard() {
               : "",
           ]
             .filter(Boolean)
-            .join("\\n\\n"),
+            .join("\n\n"),
           termsAcknowledged,
         }),
       });
