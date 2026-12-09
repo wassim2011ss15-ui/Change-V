@@ -1,4 +1,4 @@
-import type { Offer, Platform } from "@prisma/client";
+import type { Offer } from "@prisma/client";
 
 type MatchableOffer = Pick<Offer, "id" | "ownerId" | "platform" | "desiredPlatform" | "status">;
 

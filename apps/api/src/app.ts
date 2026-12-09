@@ -148,7 +148,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       .split(",")
       .map((origin) => origin.trim()),
     credentials: true,
-    methods: ["GET", "POST", "OPTIONS"],
+    methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["content-type"],
   });
   await app.register(cookie);
