@@ -289,6 +289,8 @@ export function Dashboard() {
   }
 
   const myOffers = offers.filter((offer) => offer.owner.id === me?.id);
+  const proposalStatusLabel = (status: string) =>
+    status === "PENDING" ? t.pending : status === "ACCEPTED" ? t.accepted : t.declined;
   const display = (person?: Person) => person?.profile?.displayName ?? "CHANGE V user";
   const section = "rounded-2xl border border-slate-700 bg-slate-900/80 p-5";
   const button =
@@ -572,11 +574,11 @@ export function Dashboard() {
                 <p className="font-semibold">
                   {display(proposal.sender)} · {proposal.senderOffer.title}
                 </p>
-                <p className="my-2 text-xs text-slate-400">{proposal.status}</p>
+                <p className="my-2 text-xs text-slate-400">{proposalStatusLabel(proposal.status)}</p>
                 {proposal.status === "ACCEPTED" && proposal.conversationId && (
                   <button
                     className={secondary}
-                    onClick={() => void loadMessages(proposal.conversationId!)}
+                    onClick={() => void run(() => loadMessages(proposal.conversationId!))}
                   >
                     {t.openChat}
                   </button>
@@ -610,7 +612,7 @@ export function Dashboard() {
           {proposalsOut.length ? (
             proposalsOut.map((proposal) => (
               <p key={proposal.id} className="mb-2 rounded-xl bg-slate-800 p-3">
-                {display(proposal.recipient)} · {proposal.senderOffer.title} · {proposal.status}{" "}
+                {display(proposal.recipient)} · {proposal.senderOffer.title} · {proposalStatusLabel(proposal.status)}{" "}
                 {proposal.status === "ACCEPTED" && proposal.conversationId && (
                   <button
                     className={secondary}
