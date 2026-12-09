@@ -1,0 +1,35 @@
+name: Format trust-safety branch
+
+on:
+  push:
+    branches: [feat/trust-safety-blocking-moderation]
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/trust-safety-blocking-moderation
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.17.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+      - name: Format changed trust-safety files
+        run: pnpm exec prettier --write apps/api/src/moderation/routes.ts apps/api/src/offers/routes.ts apps/web/components/dashboard.tsx
+      - name: Commit formatting if needed
+        run: |
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add apps/api/src/moderation/routes.ts apps/api/src/offers/routes.ts apps/web/components/dashboard.tsx
+            git commit -m "style: format trust safety implementation"
+            git push
+          fi
