@@ -1,10 +1,4 @@
-export const PLATFORMS = [
-  "efootball",
-  "freefire",
-  "instagram",
-  "tiktok",
-  "facebook",
-] as const;
+export const PLATFORMS = ["efootball", "freefire", "instagram", "tiktok", "facebook"] as const;
 
 export type Platform = (typeof PLATFORMS)[number];
 
