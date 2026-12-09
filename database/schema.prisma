@@ -21,6 +21,17 @@ enum UserStatus {
   DELETED
 }
 
+enum UserRole {
+  USER
+  MODERATOR
+  ADMIN
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
 enum OfferStatus {
   DRAFT
   PUBLISHED
@@ -74,6 +85,10 @@ enum ModerationActionType {
 
 model User {
   id                  String              @id @default(uuid()) @db.Uuid
+  email               String?             @unique @db.VarChar(320)
+  passwordHash        String?             @db.VarChar(255)
+  emailVerifiedAt     DateTime?
+  role                UserRole            @default(USER)
   authProvider        String?
   authSubject         String?
   status              UserStatus          @default(ACTIVE)
@@ -93,6 +108,7 @@ model User {
   moderationActions   ModerationAction[]   @relation("ModerationActor")
   auditLogs           AuditLog[]            @relation("AuditActor")
   sessions            Session[]
+  authTokens           AuthToken[]
 
   @@unique([authProvider, authSubject])
   @@index([status, createdAt])
@@ -267,7 +283,9 @@ model AuditLog {
 model Session {
   id                String    @id @default(uuid()) @db.Uuid
   userId            String    @db.Uuid
-  sessionSecretHash String    @unique @db.VarChar(255)
+  refreshTokenHash   String    @unique @db.VarChar(64)
+  lastUsedAt         DateTime?
+  userAgent          String?   @db.VarChar(500)
   expiresAt         DateTime
   revokedAt         DateTime?
   createdAt         DateTime  @default(now())
@@ -275,4 +293,17 @@ model Session {
 
   @@index([userId, expiresAt])
   @@index([expiresAt, revokedAt])
+}
+
+model AuthToken {
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @db.Uuid
+  tokenHash String        @unique @db.VarChar(64)
+  type      AuthTokenType
+  expiresAt DateTime
+  consumedAt DateTime?
+  createdAt DateTime      @default(now())
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type, expiresAt])
 }
