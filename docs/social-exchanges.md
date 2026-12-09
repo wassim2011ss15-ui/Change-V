@@ -12,6 +12,7 @@ The social API requires an authenticated CHANGE V session. User search returns p
 
 - `GET /users?q=<display-name>&page=1&pageSize=20` — search active users.
 - `GET /friends` — list accepted friends.
+- `DELETE /friends/:friendId` — remove an accepted friendship.
 - `GET /friend-requests` — list pending incoming and outgoing requests.
 - `POST /friend-requests` with `{ "recipientId": "<user-uuid>" }` — send a request.
 - `POST /friend-requests/:id/accept` — accept a request addressed to the current user.
@@ -27,6 +28,8 @@ Pending requests are unique for an unordered user pair. A declined request can b
 - `POST /exchange-proposals/:id/decline` — only the intended recipient can decline.
 
 Both referenced offers must be published and owned by the corresponding user. Proposal lists are scoped to the sender and recipient. The resulting conversation uses the existing participant-only messaging checks.
+
+- `POST /reports` — submit a report about an active user, a published offer, or a message in a conversation you can access. Reports are rate-limited and enter the existing moderation queue.
 
 ## Safety
 
