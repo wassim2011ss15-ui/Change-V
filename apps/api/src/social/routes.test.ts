@@ -25,9 +25,11 @@ function fakeDatabase() {
     },
     friendship: {
       findUnique: vi.fn().mockResolvedValue(null),
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     friendRequest: {
       findFirst: vi.fn().mockResolvedValue(null),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
       create: vi.fn(),
       updateMany: vi.fn(),
       findMany: vi.fn().mockResolvedValue([]),
@@ -38,9 +40,16 @@ function fakeDatabase() {
       create: vi.fn(),
       updateMany: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
     offer: {
       findFirst: vi.fn(),
+    },
+    block: {
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+      upsert: vi.fn().mockResolvedValue({ id: "block-id", blockerId: userId, blockedUserId: otherUserId, createdAt: new Date() }),
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     notification: {
       create: vi.fn(),
@@ -49,7 +58,11 @@ function fakeDatabase() {
     },
     report: { create: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
     message: { findUnique: vi.fn() },
-    conversation: { create: vi.fn() },
+    conversation: {
+      create: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
+    auditLog: { create: vi.fn() },
     $transaction: vi.fn(),
     $queryRaw: vi.fn().mockResolvedValue([{ "?column?": 1 }]),
   };
@@ -129,6 +142,47 @@ describe("social API authorization and validation", () => {
         },
       }),
     );
+    await app.close();
+  });
+
+  it("rejects attempts to block the authenticated user", async () => {
+    const db = fakeDatabase();
+    const { app, headers } = await authenticatedApp(db);
+    const response = await app.inject({
+      method: "POST",
+      url: "/blocks",
+      headers,
+      payload: { blockedUserId: userId },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(db.block.upsert).not.toHaveBeenCalled();
+    await app.close();
+  });
+
+  it("blocks a user and removes active social links", async () => {
+    const db = fakeDatabase();
+    db.user.findFirst.mockResolvedValue({ id: otherUserId });
+    const { app, headers } = await authenticatedApp(db);
+    const response = await app.inject({
+      method: "POST",
+      url: "/blocks",
+      headers,
+      payload: { blockedUserId: otherUserId },
+    });
+    expect(response.statusCode).toBe(201);
+    expect(db.block.upsert).toHaveBeenCalled();
+    expect(db.friendship.deleteMany).toHaveBeenCalled();
+    expect(db.friendRequest.deleteMany).toHaveBeenCalled();
+    expect(db.exchangeProposal.updateMany).toHaveBeenCalled();
+    expect(db.conversation.updateMany).toHaveBeenCalled();
+    await app.close();
+  });
+
+  it("does not allow ordinary users to access the moderation queue", async () => {
+    const db = fakeDatabase();
+    const { app, headers } = await authenticatedApp(db);
+    const response = await app.inject({ method: "GET", url: "/moderation/reports", headers });
+    expect(response.statusCode).toBe(403);
     await app.close();
   });
 
