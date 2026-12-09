@@ -574,7 +574,9 @@ export function Dashboard() {
                 <p className="font-semibold">
                   {display(proposal.sender)} · {proposal.senderOffer.title}
                 </p>
-                <p className="my-2 text-xs text-slate-400">{proposalStatusLabel(proposal.status)}</p>
+                <p className="my-2 text-xs text-slate-400">
+                  {proposalStatusLabel(proposal.status)}
+                </p>
                 {proposal.status === "ACCEPTED" && proposal.conversationId && (
                   <button
                     className={secondary}
@@ -612,7 +614,8 @@ export function Dashboard() {
           {proposalsOut.length ? (
             proposalsOut.map((proposal) => (
               <p key={proposal.id} className="mb-2 rounded-xl bg-slate-800 p-3">
-                {display(proposal.recipient)} · {proposal.senderOffer.title} · {proposalStatusLabel(proposal.status)}{" "}
+                {display(proposal.recipient)} · {proposal.senderOffer.title} ·{" "}
+                {proposalStatusLabel(proposal.status)}{" "}
                 {proposal.status === "ACCEPTED" && proposal.conversationId && (
                   <button
                     className={secondary}
