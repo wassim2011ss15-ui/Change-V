@@ -131,6 +131,8 @@ model User {
   friendshipsB         Friendship[] @relation("FriendshipUserB")
   exchangeProposalsSent ExchangeProposal[] @relation("ProposalSender")
   exchangeProposalsReceived ExchangeProposal[] @relation("ProposalRecipient")
+  blocksSent            Block[] @relation("Blocker")
+  blocksReceived        Block[] @relation("Blocked")
 
   @@unique([authProvider, authSubject])
   @@index([status, createdAt])
@@ -360,6 +362,18 @@ model Friendship {
   @@index([userBId, createdAt])
 }
 
+model Block {
+  id            String   @id @default(uuid()) @db.Uuid
+  blockerId     String   @db.Uuid
+  blockedUserId String   @db.Uuid
+  createdAt     DateTime @default(now())
+  blocker       User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedUser   User     @relation("Blocked", fields: [blockedUserId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedUserId])
+  @@index([blockedUserId, createdAt])
+}
+ 
 model ExchangeProposal {
   id               String                @id @default(uuid()) @db.Uuid
   senderId         String                @db.Uuid
