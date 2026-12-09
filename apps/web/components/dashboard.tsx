@@ -1,0 +1,204 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+
+const API = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000").replace(/\/$/, "");
+
+type Person = { id: string; profile: { displayName: string; avatarUrl?: string | null } | null };
+type Offer = { id: string; title: string; platform: string; owner: { id: string; profile: { displayName: string } | null } };
+type FriendRequest = { id: string; sender?: Person; recipient?: Person };
+type Proposal = { id: string; status: string; sender?: Person; recipient?: Person; senderOffer: { title: string; platform: string }; recipientOffer?: { title: string; platform: string } | null };
+type Message = { id: string; senderId: string; body: string; createdAt: string };
+
+export function Dashboard() {
+  const [lang, setLang] = useState<"en" | "ar">("ar");
+  const [me, setMe] = useState<Person | null>(null);
+  const [query, setQuery] = useState("");
+  const [users, setUsers] = useState<Person[]>([]);
+  const [friends, setFriends] = useState<Person[]>([]);
+  const [incoming, setIncoming] = useState<FriendRequest[]>([]);
+  const [outgoing, setOutgoing] = useState<FriendRequest[]>([]);
+  const [proposalsIn, setProposalsIn] = useState<Proposal[]>([]);
+  const [proposalsOut, setProposalsOut] = useState<Proposal[]>([]);
+  const [offers, setOffers] = useState<Offer[]>([]);
+  const [selectedFriend, setSelectedFriend] = useState("");
+  const [selectedOffer, setSelectedOffer] = useState("");
+  const [conversationId, setConversationId] = useState("");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [message, setMessage] = useState("");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const ar = lang === "ar";
+
+  const t = useMemo(() => ar ? {
+    title: "مجتمع CHANGE V", subtitle: "اكتشف الأصدقاء وتواصل معهم بأمان.",
+    search: "ابحث عن مستخدم بالاسم", find: "بحث", add: "إرسال طلب صداقة",
+    friends: "الأصدقاء", incoming: "طلبات واردة", outgoing: "طلبات مرسلة",
+    accept: "قبول", decline: "رفض", proposals: "عروض التبادل الخاصة",
+    sendProposal: "إرسال عرض لصديق", chooseFriend: "اختر صديقاً", chooseOffer: "اختر عرضك المنشور",
+    send: "إرسال العرض", received: "العروض الواردة", sent: "العروض المرسلة",
+    openChat: "فتح المحادثة", chat: "المحادثة الخاصة", write: "اكتب رسالة...", sendMessage: "إرسال",
+    login: "سجّل الدخول للوصول إلى حسابك.", loading: "جارٍ التحميل...", noItems: "لا توجد عناصر حالياً.",
+    safety: "لا تشارك كلمات مرور أو رموز تحقق أو بيانات استرجاع لأي منصة خارجية. تأكد من شروط كل منصة قبل أي تبادل.",
+    logout: "تسجيل الخروج", pending: "قيد الانتظار", accepted: "مقبول", declined: "مرفوض",
+  } : {
+    title: "CHANGE V community", subtitle: "Discover friends and connect safely.",
+    search: "Search users by display name", find: "Search", add: "Send friend request",
+    friends: "Friends", incoming: "Incoming requests", outgoing: "Sent requests",
+    accept: "Accept", decline: "Decline", proposals: "Private exchange proposals",
+    sendProposal: "Send a proposal to a friend", chooseFriend: "Choose a friend", chooseOffer: "Choose your published offer",
+    send: "Send proposal", received: "Received proposals", sent: "Sent proposals",
+    openChat: "Open conversation", chat: "Private conversation", write: "Write a message...", sendMessage: "Send",
+    login: "Sign in to access your account.", loading: "Loading...", noItems: "Nothing here yet.",
+    safety: "Never share external passwords, verification codes, or recovery details. Check each platform's rules before any exchange.",
+    logout: "Sign out", pending: "Pending", accepted: "Accepted", declined: "Declined",
+  }, [ar]);
+
+  const call = useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
+    const response = await fetch(API + path, {
+      ...init, credentials: "include",
+      headers: { "content-type": "application/json", ...(init.headers ?? {}) },
+    });
+    const data = await response.json().catch(() => ({})) as T & { error?: string };
+    if (!response.ok) throw new Error(data.error ?? "Request failed.");
+    return data;
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const [meData, friendData, requestData, proposalData, offerData] = await Promise.all([
+      call<{ user: Person }>("/auth/me"),
+      call<{ friends: Person[] }>("/friends"),
+      call<{ incoming: FriendRequest[]; outgoing: FriendRequest[] }>("/friend-requests"),
+      call<{ incoming: Proposal[]; outgoing: Proposal[] }>("/exchange-proposals"),
+      call<{ offers: Offer[] }>("/offers?page=1&pageSize=50"),
+    ]);
+    setMe(meData.user);
+    setFriends(friendData.friends);
+    setIncoming(requestData.incoming);
+    setOutgoing(requestData.outgoing);
+    setProposalsIn(proposalData.incoming);
+    setProposalsOut(proposalData.outgoing);
+    setOffers(offerData.offers);
+  }, [call]);
+
+  useEffect(() => {
+    void refresh().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Unable to load account."));
+  }, [refresh]);
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true); setError(""); setNotice("");
+    try { await action(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Request failed."); }
+    finally { setBusy(false); }
+  }
+
+  async function search(event: FormEvent) {
+    event.preventDefault();
+    await run(async () => {
+      const result = await call<{ users: Person[] }>("/users?q=" + encodeURIComponent(query));
+      setUsers(result.users);
+    });
+  }
+
+  async function sendFriend(id: string) {
+    await run(async () => { await call("/friend-requests", { method: "POST", body: JSON.stringify({ recipientId: id }) }); setNotice(ar ? "تم إرسال طلب الصداقة." : "Friend request sent."); await refresh(); });
+  }
+
+  async function decideFriend(id: string, accept: boolean) {
+    await run(async () => { await call("/friend-requests/" + id + (accept ? "/accept" : "/decline"), { method: "POST" }); await refresh(); });
+  }
+
+  async function sendProposal(event: FormEvent) {
+    event.preventDefault();
+    await run(async () => {
+      await call("/exchange-proposals", { method: "POST", body: JSON.stringify({ recipientId: selectedFriend, senderOfferId: selectedOffer }) });
+      setNotice(ar ? "تم إرسال العرض الخاص." : "Private proposal sent."); await refresh();
+    });
+  }
+
+  async function decideProposal(id: string, accept: boolean) {
+    await run(async () => {
+      const result = await call<{ conversation?: { id: string } }>("/exchange-proposals/" + id + (accept ? "/accept" : "/decline"), { method: "POST" });
+      if (result.conversation) { setConversationId(result.conversation.id); await loadMessages(result.conversation.id); }
+      await refresh();
+    });
+  }
+
+  async function loadMessages(id: string) {
+    const result = await call<{ messages: Message[] }>("/conversations/" + id + "/messages");
+    setMessages(result.messages); setConversationId(id);
+  }
+
+  async function sendMessage(event: FormEvent) {
+    event.preventDefault();
+    if (!conversationId || !message.trim()) return;
+    await run(async () => {
+      await call("/conversations/" + conversationId + "/messages", { method: "POST", body: JSON.stringify({ body: message.trim() }) });
+      setMessage(""); await loadMessages(conversationId);
+    });
+  }
+
+  async function logout() {
+    await run(async () => { await call("/auth/logout", { method: "POST" }); window.location.href = "/auth/login"; });
+  }
+
+  const myOffers = offers.filter((offer) => offer.owner.id === me?.id);
+  const display = (person?: Person) => person?.profile?.displayName ?? "CHANGE V user";
+  const section = "rounded-2xl border border-slate-700 bg-slate-900/80 p-5";
+  const button = "rounded-xl bg-cyan-400 px-3 py-2 text-sm font-bold text-slate-950 disabled:opacity-50";
+  const secondary = "rounded-xl border border-slate-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50";
+
+  if (!me) return <main className="mx-auto max-w-3xl p-8 text-white"><p>{error || t.loading}</p><a className="mt-4 inline-block text-cyan-300 underline" href="/auth/login">{t.login}</a></main>;
+
+  return <main dir={ar ? "rtl" : "ltr"} className="mx-auto min-h-screen max-w-6xl px-4 py-8 text-white sm:px-6">
+    <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+      <div><p className="text-xs font-black tracking-[.35em] text-cyan-300">CHANGE V</p><h1 className="mt-2 text-3xl font-black">{t.title}</h1><p className="mt-1 text-sm text-slate-400">{t.subtitle}</p></div>
+      <div className="flex gap-2"><button className={secondary} onClick={() => setLang(ar ? "en" : "ar")}>{ar ? "English" : "العربية"}</button><button className={secondary} onClick={() => void logout()}>{t.logout}</button></div>
+    </header>
+    {error && <p role="alert" className="mb-4 rounded-xl border border-red-800 bg-red-950/40 p-3 text-sm text-red-200">{error}</p>}
+    {notice && <p role="status" className="mb-4 rounded-xl border border-emerald-800 bg-emerald-950/40 p-3 text-sm text-emerald-200">{notice}</p>}
+    <div className="grid gap-5 lg:grid-cols-2">
+      <section className={section}>
+        <h2 className="mb-4 text-xl font-bold">{t.search}</h2>
+        <form onSubmit={search} className="flex gap-2"><input minLength={2} required value={query} onChange={(e) => setQuery(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-slate-600 bg-slate-950 px-3 py-2" placeholder={t.search}/><button disabled={busy} className={button}>{t.find}</button></form>
+        <ul className="mt-4 space-y-3">{users.map((user) => <li key={user.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-800 p-3"><span>{display(user)}</span><button disabled={busy} onClick={() => void sendFriend(user.id)} className={button}>{t.add}</button></li>)}</ul>
+        {users.length === 0 && <p className="mt-3 text-sm text-slate-500">{t.noItems}</p>}
+      </section>
+      <section className={section}>
+        <h2 className="mb-4 text-xl font-bold">{t.friends} ({friends.length})</h2>
+        {friends.length ? <ul className="space-y-2">{friends.map((friend) => <li key={friend.id} className="rounded-xl bg-slate-800 p-3">{display(friend)}</li>)}</ul> : <p className="text-sm text-slate-500">{t.noItems}</p>}
+      </section>
+      <section className={section}>
+        <h2 className="mb-4 text-xl font-bold">{t.incoming}</h2>
+        {incoming.length ? incoming.map((item) => <div key={item.id} className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-800 p-3"><span>{display(item.sender)}</span><div className="flex gap-2"><button disabled={busy} className={button} onClick={() => void decideFriend(item.id, true)}>{t.accept}</button><button disabled={busy} className={secondary} onClick={() => void decideFriend(item.id, false)}>{t.decline}</button></div></div>) : <p className="text-sm text-slate-500">{t.noItems}</p>}
+      </section>
+      <section className={section}>
+        <h2 className="mb-4 text-xl font-bold">{t.outgoing}</h2>
+        {outgoing.length ? outgoing.map((item) => <p key={item.id} className="mb-2 rounded-xl bg-slate-800 p-3">{display(item.recipient)} — {t.pending}</p>) : <p className="text-sm text-slate-500">{t.noItems}</p>}
+      </section>
+      <section className={section}>
+        <h2 className="mb-4 text-xl font-bold">{t.sendProposal}</h2>
+        <form onSubmit={sendProposal} className="space-y-3">
+          <select required value={selectedFriend} onChange={(e) => setSelectedFriend(e.target.value)} className="w-full rounded-xl border border-slate-600 bg-slate-950 p-3"><option value="">{t.chooseFriend}</option>{friends.map((friend) => <option key={friend.id} value={friend.id}>{display(friend)}</option>)}</select>
+          <select required value={selectedOffer} onChange={(e) => setSelectedOffer(e.target.value)} className="w-full rounded-xl border border-slate-600 bg-slate-950 p-3"><option value="">{t.chooseOffer}</option>{myOffers.map((offer) => <option key={offer.id} value={offer.id}>{offer.title} ({offer.platform})</option>)}</select>
+          <button disabled={busy || !friends.length || !myOffers.length} className={button}>{t.send}</button>
+          {!myOffers.length && <p className="text-xs text-amber-200">{ar ? "انشر عرضاً أولاً حتى تتمكن من اقتراح تبادل." : "Publish an offer first to send a proposal."}</p>}
+        </form>
+      </section>
+      <section className={section}>
+        <h2 className="mb-4 text-xl font-bold">{t.received}</h2>
+        {proposalsIn.length ? proposalsIn.map((proposal) => <div key={proposal.id} className="mb-3 rounded-xl bg-slate-800 p-3"><p className="font-semibold">{display(proposal.sender)} · {proposal.senderOffer.title}</p><p className="my-2 text-xs text-slate-400">{proposal.status}</p>{proposal.status === "PENDING" && <div className="flex gap-2"><button className={button} disabled={busy} onClick={() => void decideProposal(proposal.id, true)}>{t.accept}</button><button className={secondary} disabled={busy} onClick={() => void decideProposal(proposal.id, false)}>{t.decline}</button></div>}</div>) : <p className="text-sm text-slate-500">{t.noItems}</p>}
+      </section>
+      <section className={section}>
+        <h2 className="mb-4 text-xl font-bold">{t.sent}</h2>
+        {proposalsOut.length ? proposalsOut.map((proposal) => <p key={proposal.id} className="mb-2 rounded-xl bg-slate-800 p-3">{display(proposal.recipient)} · {proposal.senderOffer.title} · {proposal.status}</p>) : <p className="text-sm text-slate-500">{t.noItems}</p>}
+      </section>
+      <section className={section}>
+        <h2 className="mb-4 text-xl font-bold">{t.chat}</h2>
+        {conversationId ? <><div className="mb-3 max-h-64 space-y-2 overflow-y-auto">{messages.map((item) => <p key={item.id} className="rounded-xl bg-slate-800 p-3 text-sm">{item.body}</p>)}</div><form onSubmit={sendMessage} className="flex gap-2"><input value={message} onChange={(e) => setMessage(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-slate-600 bg-slate-950 p-2" placeholder={t.write}/><button disabled={busy} className={button}>{t.sendMessage}</button></form></> : <p className="text-sm text-slate-500">{t.noItems}</p>}
+      </section>
+    </div>
+    <p className="mt-6 rounded-xl border border-amber-800/60 bg-amber-950/30 p-4 text-sm text-amber-100">{t.safety}</p>
+  </main>;
+}
