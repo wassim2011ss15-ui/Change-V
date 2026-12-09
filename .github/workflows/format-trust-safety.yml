@@ -31,5 +31,6 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add apps/api/src/moderation/routes.ts apps/api/src/offers/routes.ts apps/web/components/dashboard.tsx
             git commit -m "style: format trust safety implementation"
+            git pull --rebase origin feat/trust-safety-blocking-moderation
             git push
           fi
