@@ -199,7 +199,10 @@ export function Dashboard() {
   }
 
   async function removeFriend(id: string) {
-    await run(async () => { await call("/friends/" + id, { method: "DELETE" }); await refresh(); });
+    await run(async () => {
+      await call("/friends/" + id, { method: "DELETE" });
+      await refresh();
+    });
   }
 
   async function decideFriend(id: string, accept: boolean) {

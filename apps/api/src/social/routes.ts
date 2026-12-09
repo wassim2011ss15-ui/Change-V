@@ -93,30 +93,48 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
     "/reports",
     { config: { rateLimit: { max: 5, timeWindow: "1 hour" } } },
     async (request, reply) => {
-      const parsed = z.object({
-        targetType: z.enum(["USER", "OFFER", "MESSAGE"]),
-        targetId: uuid,
-        reason: z.string().trim().min(3).max(120),
-        details: z.string().trim().max(2000).optional(),
-      }).safeParse(request.body);
+      const parsed = z
+        .object({
+          targetType: z.enum(["USER", "OFFER", "MESSAGE"]),
+          targetId: uuid,
+          reason: z.string().trim().min(3).max(120),
+          details: z.string().trim().max(2000).optional(),
+        })
+        .safeParse(request.body);
       if (!parsed.success) return reply.code(400).send({ error: "Invalid report." });
 
       const reporterId = request.authUser!.id;
       const { targetType, targetId, reason, details } = parsed.data;
       if (targetType === "USER") {
-        if (targetId === reporterId) return reply.code(400).send({ error: "You cannot report yourself." });
-        const target = await db.user.findFirst({ where: { id: targetId, status: "ACTIVE" }, select: { id: true } });
+        if (targetId === reporterId)
+          return reply.code(400).send({ error: "You cannot report yourself." });
+        const target = await db.user.findFirst({
+          where: { id: targetId, status: "ACTIVE" },
+          select: { id: true },
+        });
         if (!target) return reply.code(404).send({ error: "Reported user not found." });
       } else if (targetType === "OFFER") {
-        const target = await db.offer.findFirst({ where: { id: targetId, status: "PUBLISHED" }, select: { id: true } });
+        const target = await db.offer.findFirst({
+          where: { id: targetId, status: "PUBLISHED" },
+          select: { id: true },
+        });
         if (!target) return reply.code(404).send({ error: "Reported offer not found." });
       } else {
         const target = await db.message.findUnique({
           where: { id: targetId },
-          select: { id: true, conversation: { select: { participantAId: true, participantBId: true } } },
+          select: {
+            id: true,
+            conversation: { select: { participantAId: true, participantBId: true } },
+          },
         });
         if (!target) return reply.code(404).send({ error: "Reported message not found." });
-        if (!canAccessConversation(reporterId, target.conversation.participantAId, target.conversation.participantBId)) {
+        if (
+          !canAccessConversation(
+            reporterId,
+            target.conversation.participantAId,
+            target.conversation.participantBId,
+          )
+        ) {
           return reply.code(403).send({ error: "You cannot report a message you cannot access." });
         }
       }
