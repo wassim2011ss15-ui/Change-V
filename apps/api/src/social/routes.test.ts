@@ -25,6 +25,13 @@ function fakeDatabase() {
     },
     friendship: {
       findUnique: vi.fn().mockResolvedValue(null),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
+    block: {
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+      upsert: vi.fn().mockResolvedValue({ id: "block-id" }),
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     friendRequest: {
       findFirst: vi.fn().mockResolvedValue(null),
@@ -49,7 +56,7 @@ function fakeDatabase() {
     },
     report: { create: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
     message: { findUnique: vi.fn() },
-    conversation: { create: vi.fn() },
+    conversation: { create: vi.fn(), updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     $transaction: vi.fn(),
     $queryRaw: vi.fn().mockResolvedValue([{ "?column?": 1 }]),
   };
@@ -151,6 +158,63 @@ describe("social API authorization and validation", () => {
       }),
     );
     expect(db.conversation.create).not.toHaveBeenCalled();
+    await app.close();
+  });
+  it("rejects attempts to block the authenticated user", async () => {
+    const db = fakeDatabase();
+    const { app, headers } = await authenticatedApp(db);
+    const response = await app.inject({
+      method: "POST",
+      url: "/blocks",
+      headers,
+      payload: { userId },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(db.block.upsert).not.toHaveBeenCalled();
+    await app.close();
+  });
+
+  it("blocks a user and closes the friendship, pending requests, proposals, and conversations", async () => {
+    const db = fakeDatabase();
+    db.user.findFirst.mockResolvedValue({ id: otherUserId });
+    const { app, headers } = await authenticatedApp(db);
+    const response = await app.inject({
+      method: "POST",
+      url: "/blocks",
+      headers,
+      payload: { userId: otherUserId },
+    });
+    expect(response.statusCode).toBe(201);
+    expect(db.block.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { blockerId_blockedId: { blockerId: userId, blockedId: otherUserId } },
+      }),
+    );
+    expect(db.friendship.deleteMany).toHaveBeenCalled();
+    expect(db.friendRequest.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: "DECLINED" } }),
+    );
+    expect(db.exchangeProposal.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: "DECLINED" } }),
+    );
+    expect(db.conversation.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: "CLOSED" } }),
+    );
+    await app.close();
+  });
+
+  it("prevents sending friend requests when either user has blocked the other", async () => {
+    const db = fakeDatabase();
+    db.block.findFirst.mockResolvedValue({ id: "existing-block" });
+    const { app, headers } = await authenticatedApp(db);
+    const response = await app.inject({
+      method: "POST",
+      url: "/friend-requests",
+      headers,
+      payload: { recipientId: otherUserId },
+    });
+    expect(response.statusCode).toBe(403);
+    expect(db.friendRequest.create).not.toHaveBeenCalled();
     await app.close();
   });
 });
