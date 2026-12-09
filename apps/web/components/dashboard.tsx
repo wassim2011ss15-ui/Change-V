@@ -198,6 +198,10 @@ export function Dashboard() {
     });
   }
 
+  async function removeFriend(id: string) {
+    await run(async () => { await call("/friends/" + id, { method: "DELETE" }); await refresh(); });
+  }
+
   async function decideFriend(id: string, accept: boolean) {
     await run(async () => {
       await call("/friend-requests/" + id + (accept ? "/accept" : "/decline"), { method: "POST" });
