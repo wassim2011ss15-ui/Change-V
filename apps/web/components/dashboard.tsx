@@ -4,9 +4,20 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 
 const API = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000").replace(/\/$/, "");
 
-type Person = { id: string; role?: "USER" | "MODERATOR" | "ADMIN"; profile: { displayName: string; avatarUrl?: string | null } | null };
+type Person = {
+  id: string;
+  role?: "USER" | "MODERATOR" | "ADMIN";
+  profile: { displayName: string; avatarUrl?: string | null } | null;
+};
 type BlockItem = { id: string; blockedUser: Person };
-type ModerationReport = { id: string; targetType: string; targetId: string; reason: string; status: string; reporter: Person };
+type ModerationReport = {
+  id: string;
+  targetType: string;
+  targetId: string;
+  reason: string;
+  status: string;
+  reporter: Person;
+};
 type Offer = {
   id: string;
   title: string;
@@ -541,21 +552,65 @@ export function Dashboard() {
         <section className={section + " mb-5"}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-xl font-bold">{t.moderation}</h2>
-            <button disabled={busy} className={secondary} onClick={() => void loadModerationReports()}>{t.loadReports}</button>
+            <button
+              disabled={busy}
+              className={secondary}
+              onClick={() => void loadModerationReports()}
+            >
+              {t.loadReports}
+            </button>
           </div>
           <ul className="mt-4 space-y-3">
             {moderationReports.map((report) => (
               <li key={report.id} className="rounded-xl bg-slate-800 p-3">
-                <p className="font-semibold">{report.targetType} · {report.reason}</p>
-                <p className="text-xs text-slate-400">{display(report.reporter)} · {report.status}</p>
+                <p className="font-semibold">
+                  {report.targetType} · {report.reason}
+                </p>
+                <p className="text-xs text-slate-400">
+                  {display(report.reporter)} · {report.status}
+                </p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button disabled={busy} className={secondary} onClick={() => void moderateReport(report.id, "WARNING")}>{t.warn}</button>
-                  {report.targetType !== "USER" && <>
-                    <button disabled={busy} className={secondary} onClick={() => void moderateReport(report.id, "HIDE_CONTENT")}>{t.hide}</button>
-                    <button disabled={busy} className={secondary} onClick={() => void moderateReport(report.id, "REMOVE_CONTENT")}>{t.remove}</button>
-                  </>}
-                  {report.targetType === "USER" && <button disabled={busy} className={secondary} onClick={() => void moderateReport(report.id, "SUSPEND_USER")}>{t.suspend}</button>}
-                  <button disabled={busy} className={secondary} onClick={() => void moderateReport(report.id, "DISMISS_REPORT")}>{t.dismiss}</button>
+                  <button
+                    disabled={busy}
+                    className={secondary}
+                    onClick={() => void moderateReport(report.id, "WARNING")}
+                  >
+                    {t.warn}
+                  </button>
+                  {report.targetType !== "USER" && (
+                    <>
+                      <button
+                        disabled={busy}
+                        className={secondary}
+                        onClick={() => void moderateReport(report.id, "HIDE_CONTENT")}
+                      >
+                        {t.hide}
+                      </button>
+                      <button
+                        disabled={busy}
+                        className={secondary}
+                        onClick={() => void moderateReport(report.id, "REMOVE_CONTENT")}
+                      >
+                        {t.remove}
+                      </button>
+                    </>
+                  )}
+                  {report.targetType === "USER" && (
+                    <button
+                      disabled={busy}
+                      className={secondary}
+                      onClick={() => void moderateReport(report.id, "SUSPEND_USER")}
+                    >
+                      {t.suspend}
+                    </button>
+                  )}
+                  <button
+                    disabled={busy}
+                    className={secondary}
+                    onClick={() => void moderateReport(report.id, "DISMISS_REPORT")}
+                  >
+                    {t.dismiss}
+                  </button>
                 </div>
               </li>
             ))}
@@ -602,7 +657,11 @@ export function Dashboard() {
                   >
                     {t.report}
                   </button>
-                  <button disabled={busy} onClick={() => void blockUser(user.id)} className={secondary}>
+                  <button
+                    disabled={busy}
+                    onClick={() => void blockUser(user.id)}
+                    className={secondary}
+                  >
                     {t.block}
                   </button>
                 </div>
@@ -739,13 +798,24 @@ export function Dashboard() {
           {blocks.length ? (
             <ul className="space-y-2">
               {blocks.map((item) => (
-                <li key={item.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-800 p-3">
+                <li
+                  key={item.id}
+                  className="flex items-center justify-between gap-2 rounded-xl bg-slate-800 p-3"
+                >
                   <span>{display(item.blockedUser)}</span>
-                  <button disabled={busy} className={secondary} onClick={() => void unblockUser(item.blockedUser.id)}>{t.unblock}</button>
+                  <button
+                    disabled={busy}
+                    className={secondary}
+                    onClick={() => void unblockUser(item.blockedUser.id)}
+                  >
+                    {t.unblock}
+                  </button>
                 </li>
               ))}
             </ul>
-          ) : <p className="text-sm text-slate-500">{t.noItems}</p>}
+          ) : (
+            <p className="text-sm text-slate-500">{t.noItems}</p>
+          )}
         </section>
         <section className={section}>
           <h2 className="mb-4 text-xl font-bold">{t.incoming}</h2>

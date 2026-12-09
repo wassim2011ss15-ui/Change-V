@@ -245,10 +245,7 @@ export async function registerOfferRoutes(app: FastifyInstance, db: PrismaClient
 
     const blockRows = await db.block.findMany({
       where: {
-        OR: [
-          { blockerId: ownOffer.ownerId },
-          { blockedUserId: ownOffer.ownerId },
-        ],
+        OR: [{ blockerId: ownOffer.ownerId }, { blockedUserId: ownOffer.ownerId }],
       },
       select: { blockerId: true, blockedUserId: true },
     });
