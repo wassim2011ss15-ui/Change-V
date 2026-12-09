@@ -1,13 +1,13 @@
 # CHANGE V
 
-CHANGE V is an early bilingual (Arabic/English) project foundation. The repository is now a pnpm monorepo with a Next.js web app, a Fastify API, shared TypeScript definitions, and a local PostgreSQL container.
+CHANGE V is an early bilingual (Arabic/English) project foundation. The repository is a pnpm monorepo with a Next.js web app, a Fastify API, shared TypeScript definitions, and PostgreSQL managed through Prisma.
 
 ## Workspace layout
 
-- `apps/web` — Next.js, React, TypeScript, and Tailwind CSS. The current page is a starter shell, not a completed marketplace.
-- `apps/api` — Fastify API with a basic health endpoint.
+- `apps/web` — Next.js, React, TypeScript, and Tailwind CSS.
+- `apps/api` — Fastify API and Prisma database client.
 - `packages/shared` — shared platform constants and types.
-- `database` — reserved for database schema and migrations.
+- `database` — Prisma schema, PostgreSQL migrations, and development-only synthetic seed.
 - `docs` — audit and architecture documents.
 - `legacy/index.html` — preserved original static prototype.
 
@@ -15,31 +15,26 @@ CHANGE V is an early bilingual (Arabic/English) project foundation. The reposito
 
 - Node.js 22+
 - pnpm 10.17.1
-- Docker Desktop or Docker Engine (for local PostgreSQL)
+- Docker Desktop or Docker Engine
 
-## Local setup
+## Local database setup
 
-1. Copy `.env.example` to `.env` and keep local secrets out of Git.
-2. Start PostgreSQL:
+1. Copy `.env.example` to `.env`. Never commit `.env`.
+2. Start PostgreSQL: `docker compose up -d postgres`.
+3. Install dependencies: `pnpm install`.
+4. Generate Prisma Client: `pnpm db:generate`.
+5. Apply migrations: `pnpm db:migrate:deploy`.
+6. Optional: insert clearly synthetic development data with `pnpm db:seed:dev`.
 
-   ```sh
-   docker compose up -d postgres
-   ```
+The seed command explicitly sets development mode and refuses to run unless `ALLOW_DEMO_SEED=true`. Never use it in staging or production.
 
-3. Install dependencies and build:
+## Database commands
 
-   ```sh
-   pnpm install
-   pnpm build
-   ```
-
-4. Start the web app and API:
-
-   ```sh
-   pnpm dev
-   ```
-
-The web app runs on the Next.js development port (normally 3000); the API health endpoint is at `http://localhost:4000/health`.
+- `pnpm db:validate` — validate the Prisma schema.
+- `pnpm db:generate` — generate Prisma Client.
+- `pnpm db:migrate:dev` — create/apply a development migration.
+- `pnpm db:migrate:deploy` — apply committed migrations.
+- `pnpm db:seed:dev` — insert synthetic local-only sample data.
 
 ## Quality commands
 
@@ -50,8 +45,10 @@ pnpm typecheck
 pnpm build
 ```
 
-GitHub Actions runs these checks for pull requests. GitHub Pages builds the static export from `apps/web/out`; the Fastify API is not hosted by GitHub Pages.
+GitHub Actions validates the Prisma schema, applies migrations to an ephemeral PostgreSQL service, runs the guarded development seed, and builds the workspaces. It does not provision production infrastructure.
 
-## Safety and scope
+## Security and scope
 
-This foundation does not yet provide authentication, a shared offer database, private messaging, account verification, payments, or account-transfer functionality. Never request or store third-party account passwords, recovery codes, one-time codes, authentication tokens, or private email access. User-submitted claims are not proof of ownership. Check each platform's current rules; transfers may be restricted or prohibited.
+The schema deliberately has no fields for third-party account passwords, recovery codes, verification codes, private email access, or authentication tokens. `Session.sessionSecretHash` is only a hash of a CHANGE V application's own session secret. The application must never ask users to provide credentials for external platforms.
+
+Listings are informational and do not prove ownership or transfer eligibility. Check each platform's current terms before enabling any exchange-related workflow. This project does not implement automated account transfer or account credential collection.
