@@ -114,7 +114,16 @@ export function Dashboard() {
     await run(async () => { await call("/friend-requests/" + id + (accept ? "/accept" : "/decline"), { method: "POST" }); await refresh(); });
   }
 
-  async function createOffer(event: FormEvent) {\n    event.preventDefault();\n    await run(async () => {\n      await call("/offers", { method: "POST", body: JSON.stringify({ platform: offerPlatform, ...(desiredPlatform ? { desiredPlatform } : {}), title: offerTitle, description: offerDescription, termsAcknowledged }) });\n      setOfferTitle(""); setOfferDescription(""); setDesiredPlatform(""); setTermsAcknowledged(false);\n      setNotice(ar ? "تم نشر العرض." : "Offer published."); await refresh();\n    });\n  }\n\n  async function sendProposal(event: FormEvent) {
+  async function createOffer(event: FormEvent) {
+    event.preventDefault();
+    await run(async () => {
+      await call("/offers", { method: "POST", body: JSON.stringify({ platform: offerPlatform, ...(desiredPlatform ? { desiredPlatform } : {}), title: offerTitle, description: offerDescription, termsAcknowledged }) });
+      setOfferTitle(""); setOfferDescription(""); setDesiredPlatform(""); setTermsAcknowledged(false);
+      setNotice(ar ? "تم نشر العرض." : "Offer published."); await refresh();
+    });
+  }
+
+  async function sendProposal(event: FormEvent) {
     event.preventDefault();
     await run(async () => {
       await call("/exchange-proposals", { method: "POST", body: JSON.stringify({ recipientId: selectedFriend, senderOfferId: selectedOffer }) });
