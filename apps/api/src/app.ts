@@ -12,6 +12,7 @@ import { hasRequiredRole } from "./auth/permissions.js";
 import { sendAuthEmail } from "./auth/mail.js";
 import { registerOfferRoutes } from "./offers/routes.js";
 import { registerMessagingRoutes } from "./messaging/routes.js";
+import { registerSocialRoutes } from "./social/routes.js";
 
 type EmailSender = typeof sendAuthEmail;
 type AppOptions = {
@@ -558,6 +559,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
 
   await registerOfferRoutes(app, db);
   await registerMessagingRoutes(app, db);
+  await registerSocialRoutes(app, db);
 
   app.get("/admin/users", { config: { roles: [UserRole.ADMIN] } }, async () => ({
     users: await db.user.findMany({

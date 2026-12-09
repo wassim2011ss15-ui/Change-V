@@ -58,7 +58,23 @@ enum MessageStatus {
   DELETED
 }
 
+enum FriendRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+enum ExchangeProposalStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
 enum NotificationType {
+  FRIEND_REQUEST
+  FRIEND_REQUEST_ACCEPTED
+  EXCHANGE_PROPOSAL
+  EXCHANGE_PROPOSAL_DECIDED
   MATCH_SUGGESTED
   MESSAGE_RECEIVED
   OFFER_UPDATE
@@ -109,6 +125,12 @@ model User {
   auditLogs           AuditLog[]            @relation("AuditActor")
   sessions            Session[]
   authTokens           AuthToken[]
+  friendRequestsSent   FriendRequest[] @relation("FriendRequestSender")
+  friendRequestsReceived FriendRequest[] @relation("FriendRequestRecipient")
+  friendshipsA         Friendship[] @relation("FriendshipUserA")
+  friendshipsB         Friendship[] @relation("FriendshipUserB")
+  exchangeProposalsSent ExchangeProposal[] @relation("ProposalSender")
+  exchangeProposalsReceived ExchangeProposal[] @relation("ProposalRecipient")
 
   @@unique([authProvider, authSubject])
   @@index([status, createdAt])
@@ -143,6 +165,8 @@ model Offer {
   matchesAsA      Match[]     @relation("MatchOfferA")
   matchesAsB      Match[]     @relation("MatchOfferB")
   ratings         Rating[]
+  proposalsSent   ExchangeProposal[] @relation("ProposalSenderOffer")
+  proposalsReceived ExchangeProposal[] @relation("ProposalRecipientOffer")
 
   @@index([platform, status, createdAt])
   @@index([desiredPlatform, status, createdAt])
@@ -179,6 +203,7 @@ model Conversation {
   participantB    User               @relation("ConversationParticipantB", fields: [participantBId], references: [id], onDelete: Cascade)
   match           Match?             @relation(fields: [matchId], references: [id], onDelete: SetNull)
   messages        Message[]
+  exchangeProposal ExchangeProposal? @relation("ProposalConversation")
 
   @@index([participantAId, updatedAt])
   @@index([participantBId, updatedAt])
@@ -306,4 +331,51 @@ model AuthToken {
   user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, type, expiresAt])
+}
+
+
+model FriendRequest {
+  id          String              @id @default(uuid()) @db.Uuid
+  senderId    String              @db.Uuid
+  recipientId String              @db.Uuid
+  status      FriendRequestStatus @default(PENDING)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  sender      User                @relation("FriendRequestSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient   User                @relation("FriendRequestRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, status, createdAt])
+  @@index([senderId, status, createdAt])
+}
+
+model Friendship {
+  id        String   @id @default(uuid()) @db.Uuid
+  userAId   String   @db.Uuid
+  userBId   String   @db.Uuid
+  createdAt DateTime @default(now())
+  userA     User     @relation("FriendshipUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB     User     @relation("FriendshipUserB", fields: [userBId], references: [id], onDelete: Cascade)
+
+  @@unique([userAId, userBId])
+  @@index([userBId, createdAt])
+}
+
+model ExchangeProposal {
+  id               String                @id @default(uuid()) @db.Uuid
+  senderId         String                @db.Uuid
+  recipientId      String                @db.Uuid
+  senderOfferId    String                @db.Uuid
+  recipientOfferId String?               @db.Uuid
+  conversationId    String?               @unique @db.Uuid
+  status           ExchangeProposalStatus @default(PENDING)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  sender           User                  @relation("ProposalSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient        User                  @relation("ProposalRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  senderOffer      Offer                 @relation("ProposalSenderOffer", fields: [senderOfferId], references: [id], onDelete: Cascade)
+  recipientOffer   Offer?                @relation("ProposalRecipientOffer", fields: [recipientOfferId], references: [id], onDelete: SetNull)
+  conversation     Conversation?         @relation("ProposalConversation", fields: [conversationId], references: [id], onDelete: SetNull)
+
+  @@index([recipientId, status, createdAt])
+  @@index([senderId, status, createdAt])
 }
