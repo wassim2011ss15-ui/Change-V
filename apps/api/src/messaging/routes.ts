@@ -2,6 +2,7 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { canAccessConversation, canSendMessage } from "./policy.js";
+import { isBlockedBetween } from "../social/block-policy.js";
 
 const uuidSchema = z.string().uuid();
 const paginationSchema = z.object({
@@ -22,8 +23,19 @@ export async function registerMessagingRoutes(
       return reply.code(400).send({ error: "Invalid pagination." });
     }
     const { page, pageSize } = parsed.data;
+    const userId = request.authUser!.id;
+    const blockRows = await db.block.findMany({
+      where: { OR: [{ blockerId: userId }, { blockedUserId: userId }] },
+      select: { blockerId: true, blockedUserId: true },
+    });
+    const blockedIds = blockRows.map((row) =>
+      row.blockerId === userId ? row.blockedUserId : row.blockerId,
+    );
     const where: Prisma.ConversationWhereInput = {
-      OR: [{ participantAId: request.authUser!.id }, { participantBId: request.authUser!.id }],
+      OR: [
+        { participantAId: userId, participantBId: { notIn: blockedIds } },
+        { participantBId: userId, participantAId: { notIn: blockedIds } },
+      ],
     };
     const [conversations, total] = await Promise.all([
       db.conversation.findMany({
@@ -89,6 +101,9 @@ export async function registerMessagingRoutes(
     }
     const participantAId = match.offerA.ownerId;
     const participantBId = match.offerB.ownerId;
+    if (await isBlockedBetween(db, participantAId, participantBId)) {
+      return reply.code(403).send({ error: "This conversation is unavailable." });
+    }
     const conversation = await db.$transaction(async (tx) => {
       await tx.match.update({
         where: { id: match.id },
@@ -123,6 +138,9 @@ export async function registerMessagingRoutes(
       });
       if (!conversation) {
         return reply.code(404).send({ error: "Conversation not found." });
+      }
+      if (await isBlockedBetween(db, conversation.participantAId, conversation.participantBId)) {
+        return reply.code(403).send({ error: "This conversation is unavailable." });
       }
       if (
         !canAccessConversation(
@@ -184,6 +202,9 @@ export async function registerMessagingRoutes(
       });
       if (!conversation) {
         return reply.code(404).send({ error: "Conversation not found." });
+      }
+      if (await isBlockedBetween(db, conversation.participantAId, conversation.participantBId)) {
+        return reply.code(403).send({ error: "Messaging is unavailable for this conversation." });
       }
       if (
         !canSendMessage(
