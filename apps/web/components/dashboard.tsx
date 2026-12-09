@@ -36,6 +36,7 @@ export function Dashboard() {
   const [query, setQuery] = useState("");
   const [users, setUsers] = useState<Person[]>([]);
   const [friends, setFriends] = useState<Person[]>([]);
+  const [blocks, setBlocks] = useState<Person[]>([]);
   const [incoming, setIncoming] = useState<FriendRequest[]>([]);
   const [outgoing, setOutgoing] = useState<FriendRequest[]>([]);
   const [proposalsIn, setProposalsIn] = useState<Proposal[]>([]);
@@ -76,6 +77,9 @@ export function Dashboard() {
             add: "إرسال طلب صداقة",
             friends: "الأصدقاء",
             removeFriend: "إزالة الصديق",
+            block: "حظر",
+            blockedUsers: "المستخدمون المحظورون",
+            unblock: "إلغاء الحظر",
             incoming: "طلبات واردة",
             outgoing: "طلبات مرسلة",
             accept: "قبول",
@@ -125,6 +129,9 @@ export function Dashboard() {
             add: "Send friend request",
             friends: "Friends",
             removeFriend: "Remove friend",
+            block: "Block",
+            blockedUsers: "Blocked users",
+            unblock: "Unblock",
             incoming: "Incoming requests",
             outgoing: "Sent requests",
             accept: "Accept",
@@ -181,7 +188,7 @@ export function Dashboard() {
   }, []);
 
   const refresh = useCallback(async () => {
-    const [meData, friendData, requestData, proposalData, offerData, notificationData] =
+    const [meData, friendData, requestData, proposalData, offerData, notificationData, blockData] =
       await Promise.all([
         call<{ user: Person }>("/auth/me"),
         call<{ friends: Person[] }>("/friends"),
@@ -189,6 +196,7 @@ export function Dashboard() {
         call<{ incoming: Proposal[]; outgoing: Proposal[] }>("/exchange-proposals"),
         call<{ offers: Offer[] }>("/offers?page=1&pageSize=50"),
         call<{ notifications: NotificationItem[]; unreadCount: number }>("/notifications"),
+        call<{ blocks: Person[] }>("/blocks"),
       ]);
     setMe(meData.user);
     setFriends(friendData.friends);
@@ -199,6 +207,7 @@ export function Dashboard() {
     setOffers(offerData.offers);
     setNotifications(notificationData.notifications);
     setUnreadCount(notificationData.unreadCount);
+    setBlocks(blockData.blocks);
   }, [call]);
 
   useEffect(() => {
@@ -232,6 +241,23 @@ export function Dashboard() {
     await run(async () => {
       await call("/friend-requests", { method: "POST", body: JSON.stringify({ recipientId: id }) });
       setNotice(ar ? "تم إرسال طلب الصداقة." : "Friend request sent.");
+      await refresh();
+    });
+  }
+
+  async function blockUser(id: string) {
+    await run(async () => {
+      await call("/blocks", { method: "POST", body: JSON.stringify({ userId: id }) });
+      setNotice(ar ? "تم حظر المستخدم وإغلاق المحادثات." : "User blocked and conversations closed.");
+      setUsers((current) => current.filter((person) => person.id !== id));
+      await refresh();
+    });
+  }
+
+  async function unblockUser(id: string) {
+    await run(async () => {
+      await call("/blocks/" + id, { method: "DELETE" });
+      setNotice(ar ? "تم إلغاء الحظر." : "User unblocked.");
       await refresh();
     });
   }
@@ -519,6 +545,9 @@ export function Dashboard() {
                   >
                     {t.report}
                   </button>
+                  <button disabled={busy} onClick={() => void blockUser(user.id)} className={secondary}>
+                    {t.block}
+                  </button>
                 </div>
               </li>
             ))}
@@ -641,12 +670,30 @@ export function Dashboard() {
                   >
                     {t.removeFriend}
                   </button>
+                  <button type="button" disabled={busy} className={secondary} onClick={() => void blockUser(friend.id)}>
+                    {t.block}
+                  </button>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="text-sm text-slate-500">{t.noItems}</p>
           )}
+        </section>
+        <section className={section}>
+          <h2 className="mb-4 text-xl font-bold">{t.blockedUsers} ({blocks.length})</h2>
+          {blocks.length ? (
+            <ul className="space-y-2">
+              {blocks.map((person) => (
+                <li key={person.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-800 p-3">
+                  <span>{display(person)}</span>
+                  <button type="button" disabled={busy} className={secondary} onClick={() => void unblockUser(person.id)}>
+                    {t.unblock}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-slate-500">{t.noItems}</p>}
         </section>
         <section className={section}>
           <h2 className="mb-4 text-xl font-bold">{t.incoming}</h2>
