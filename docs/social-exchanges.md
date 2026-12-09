@@ -1,0 +1,27 @@
+# Friends and private exchanges
+
+The social API requires an authenticated CHANGE V session. User search returns public display names and avatar URLs only; it never returns email addresses.
+
+## User discovery and friendships
+
+- `GET /users?q=<display-name>&page=1&pageSize=20` — search active users.
+- `GET /friends` — list accepted friends.
+- `GET /friend-requests` — list pending incoming and outgoing requests.
+- `POST /friend-requests` with `{ "recipientId": "<user-uuid>" }` — send a request.
+- `POST /friend-requests/:id/accept` — accept a request addressed to the current user.
+- `POST /friend-requests/:id/decline` — decline a request addressed to the current user.
+
+Pending requests are unique for an unordered user pair. A declined request can be sent again. Self-requests and requests to inactive accounts are rejected.
+
+## Private exchange proposals
+
+- `GET /exchange-proposals` — list proposals where the current user is sender or recipient.
+- `POST /exchange-proposals` with `{ "recipientId": "...", "senderOfferId": "...", "recipientOfferId": "..." }` — send a proposal to an accepted friend. `recipientOfferId` is optional.
+- `POST /exchange-proposals/:id/accept` — only the intended recipient can accept; this creates a private conversation.
+- `POST /exchange-proposals/:id/decline` — only the intended recipient can decline.
+
+Both referenced offers must be published and owned by the corresponding user. Proposal lists are scoped to the sender and recipient. The resulting conversation uses the existing participant-only messaging checks.
+
+## Safety
+
+CHANGE V does not collect external platform passwords, verification codes, recovery codes, or login tokens. A public profile or offer is not proof of account ownership. Users should check each platform's current rules and only proceed with activity permitted by those rules.
