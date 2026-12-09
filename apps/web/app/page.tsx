@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PLATFORM_LABELS, PLATFORMS } from "@change-v/shared";
 
 export default function HomePage() {
@@ -11,6 +12,20 @@ export default function HomePage() {
         The new application foundation is ready. This page is an early shell; accounts, listings,
         and messaging are not implemented.
       </p>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <Link
+          href="/auth/register"
+          className="rounded-xl bg-cyan-400 px-5 py-3 font-bold text-slate-950 hover:bg-cyan-300"
+        >
+          Create account
+        </Link>
+        <Link
+          href="/auth/login"
+          className="rounded-xl border border-slate-600 px-5 py-3 font-semibold text-white hover:border-cyan-400"
+        >
+          Sign in
+        </Link>
+      </div>
       <section className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {PLATFORMS.map((platform) => (
           <div key={platform} className="rounded-2xl border border-slate-700 bg-panel p-5">

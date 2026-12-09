@@ -1,19 +1,16 @@
-import Fastify from "fastify";
-import { PLATFORMS } from "@change-v/shared";
+import "dotenv/config";
+import { buildApp } from "./app.js";
+import { prisma } from "./db.js";
 
-const app = Fastify({ logger: true });
 const port = Number(process.env.API_PORT ?? 4000);
 const host = process.env.API_HOST ?? "0.0.0.0";
-
-app.get("/health", async () => ({
-  status: "ok",
-  service: "change-v-api",
-  supportedPlatforms: PLATFORMS,
-}));
+const app = await buildApp();
 
 try {
   await app.listen({ port, host });
 } catch (error) {
   app.log.error(error);
+  await app.close();
+  await prisma.$disconnect();
   process.exit(1);
 }
