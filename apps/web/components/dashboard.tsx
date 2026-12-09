@@ -180,6 +180,21 @@ export function Dashboard() {
         {users.length === 0 && <p className="mt-3 text-sm text-slate-500">{t.noItems}</p>}
       </section>
       <section className={section}>
+        <h2 className="mb-4 text-xl font-bold">{t.createOffer}</h2>
+        <form onSubmit={createOffer} className="space-y-3">
+          <input required minLength={3} maxLength={120} value={offerTitle} onChange={(e) => setOfferTitle(e.target.value)} className="w-full rounded-xl border border-slate-600 bg-slate-950 p-3" placeholder={t.offerTitle} />
+          <textarea required minLength={10} maxLength={2000} value={offerDescription} onChange={(e) => setOfferDescription(e.target.value)} className="w-full rounded-xl border border-slate-600 bg-slate-950 p-3" placeholder={t.offerDescription} />
+          <label className="block text-sm">{t.platform}<select value={offerPlatform} onChange={(e) => setOfferPlatform(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-600 bg-slate-950 p-3"><option value="efootball">eFootball</option><option value="freefire">Free Fire</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="facebook">Facebook</option></select></label>
+          <label className="block text-sm">{t.desiredPlatform}<select value={desiredPlatform} onChange={(e) => setDesiredPlatform(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-600 bg-slate-950 p-3"><option value="">—</option><option value="efootball">eFootball</option><option value="freefire">Free Fire</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="facebook">Facebook</option></select></label>
+          <label className="flex items-start gap-2 text-xs text-slate-300"><input type="checkbox" checked={termsAcknowledged} onChange={(e) => setTermsAcknowledged(e.target.checked)} />{t.terms}</label>
+          <button disabled={busy || !termsAcknowledged} className={button}>{t.publish}</button>
+        </form>
+      </section>
+      <section className={section}>
+        <h2 className="mb-4 text-xl font-bold">{t.publicOffers}</h2>
+        {offers.length ? <ul className="space-y-2">{offers.map((offer) => <li key={offer.id} className="rounded-xl bg-slate-800 p-3"><p className="font-semibold">{offer.title}</p><p className="text-xs text-slate-400">{offer.owner.profile?.displayName ?? "CHANGE V user"} · {offer.platform}</p></li>)}</ul> : <p className="text-sm text-slate-500">{t.noItems}</p>}
+      </section>
+      <section className={section}>
         <h2 className="mb-4 text-xl font-bold">{t.friends} ({friends.length})</h2>
         {friends.length ? <ul className="space-y-2">{friends.map((friend) => <li key={friend.id} className="rounded-xl bg-slate-800 p-3">{display(friend)}</li>)}</ul> : <p className="text-sm text-slate-500">{t.noItems}</p>}
       </section>
