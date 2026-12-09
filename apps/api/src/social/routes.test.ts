@@ -38,7 +38,6 @@ function fakeDatabase() {
       findFirst: vi.fn().mockResolvedValue(null),
       findMany: vi.fn().mockResolvedValue([]),
       create: vi.fn(),
-      updateMany: vi.fn(),
       update: vi.fn(),
       updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
@@ -48,7 +47,12 @@ function fakeDatabase() {
     block: {
       findFirst: vi.fn().mockResolvedValue(null),
       findMany: vi.fn().mockResolvedValue([]),
-      upsert: vi.fn().mockResolvedValue({ id: "block-id", blockerId: userId, blockedUserId: otherUserId, createdAt: new Date() }),
+      upsert: vi.fn().mockResolvedValue({
+        id: "block-id",
+        blockerId: userId,
+        blockedUserId: otherUserId,
+        createdAt: new Date(),
+      }),
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     notification: {
