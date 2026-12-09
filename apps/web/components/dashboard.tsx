@@ -59,6 +59,7 @@ export function Dashboard() {
             find: "بحث",
             add: "إرسال طلب صداقة",
             friends: "الأصدقاء",
+            removeFriend: "إزالة الصديق",
             incoming: "طلبات واردة",
             outgoing: "طلبات مرسلة",
             accept: "قبول",
@@ -99,6 +100,7 @@ export function Dashboard() {
             find: "Search",
             add: "Send friend request",
             friends: "Friends",
+            removeFriend: "Remove friend",
             incoming: "Incoming requests",
             outgoing: "Sent requests",
             accept: "Accept",
@@ -458,8 +460,9 @@ export function Dashboard() {
           {friends.length ? (
             <ul className="space-y-2">
               {friends.map((friend) => (
-                <li key={friend.id} className="rounded-xl bg-slate-800 p-3">
-                  {display(friend)}
+                <li key={friend.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-800 p-3">
+                  <span>{display(friend)}</span>
+                  <button type="button" disabled={busy} className={secondary} onClick={() => void removeFriend(friend.id)}>{t.removeFriend}</button>
                 </li>
               ))}
             </ul>
