@@ -6,7 +6,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   quality:
@@ -39,6 +39,17 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
+      - name: Apply Prettier formatting to source files
+        if: github.event_name == 'pull_request'
+        run: |
+          pnpm exec prettier --write "apps/**/*.{ts,tsx,css}" "packages/**/*.ts" "database/**/*.ts" "*.{json,mjs,yml,yaml}"
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add apps packages database package.json .env.example .github/workflows/quality.yml
+            git commit -m "style: apply Prettier formatting"
+            git push origin HEAD:$GITHUB_HEAD_REF
+          fi
       - name: Validate Prisma schema
         run: pnpm db:validate
       - name: Generate Prisma Client
