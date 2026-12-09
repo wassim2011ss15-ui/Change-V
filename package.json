@@ -11,7 +11,7 @@
     "build": "pnpm --filter @change-v/shared build && pnpm --filter @change-v/api build && pnpm --filter @change-v/web build",
     "lint": "eslint .",
     "format:check": "prettier --check \"apps/**/*.{ts,tsx,css}\" \"packages/**/*.ts\" \"*.{json,mjs,yml,yaml}\"",
-    "typecheck": "pnpm --filter @change-v/shared typecheck && pnpm --filter @change-v/api typecheck && pnpm --filter @change-v/web typecheck"
+    "typecheck": "pnpm --filter @change-v/shared build && pnpm --filter @change-v/api typecheck && pnpm --filter @change-v/web typecheck"
   },
   "devDependencies": {
     "@eslint/js": "9.35.0",
