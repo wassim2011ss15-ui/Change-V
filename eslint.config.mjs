@@ -3,7 +3,9 @@ import tseslint from "typescript-eslint";
 import globals from "globals";
 
 export default [
-  { ignores: ["**/node_modules/**", "**/.next/**", "**/out/**", "**/dist/**", "legacy/**"] },
+  {
+    ignores: ["**/node_modules/**", "**/.next/**", "**/out/**", "**/dist/**", "legacy/**"],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -11,8 +13,8 @@ export default [
     languageOptions: {
       globals: {
         ...globals.node,
-        ...globals.browser
-      }
-    }
-  }
+        ...globals.browser,
+      },
+    },
+  },
 ];
