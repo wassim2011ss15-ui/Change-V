@@ -7,7 +7,7 @@ const API = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000").re
 type Person = { id: string; profile: { displayName: string; avatarUrl?: string | null } | null };
 type Offer = { id: string; title: string; platform: string; owner: { id: string; profile: { displayName: string } | null } };
 type FriendRequest = { id: string; sender?: Person; recipient?: Person };
-type Proposal = { id: string; status: string; sender?: Person; recipient?: Person; senderOffer: { title: string; platform: string }; recipientOffer?: { title: string; platform: string } | null };
+type Proposal = { id: string; status: string; conversationId?: string | null; sender?: Person; recipient?: Person; senderOffer: { title: string; platform: string }; recipientOffer?: { title: string; platform: string } | null };
 type Message = { id: string; senderId: string; body: string; createdAt: string };
 
 export function Dashboard() {
@@ -188,11 +188,11 @@ export function Dashboard() {
       </section>
       <section className={section}>
         <h2 className="mb-4 text-xl font-bold">{t.received}</h2>
-        {proposalsIn.length ? proposalsIn.map((proposal) => <div key={proposal.id} className="mb-3 rounded-xl bg-slate-800 p-3"><p className="font-semibold">{display(proposal.sender)} · {proposal.senderOffer.title}</p><p className="my-2 text-xs text-slate-400">{proposal.status}</p>{proposal.status === "PENDING" && <div className="flex gap-2"><button className={button} disabled={busy} onClick={() => void decideProposal(proposal.id, true)}>{t.accept}</button><button className={secondary} disabled={busy} onClick={() => void decideProposal(proposal.id, false)}>{t.decline}</button></div>}</div>) : <p className="text-sm text-slate-500">{t.noItems}</p>}
+        {proposalsIn.length ? proposalsIn.map((proposal) => <div key={proposal.id} className="mb-3 rounded-xl bg-slate-800 p-3"><p className="font-semibold">{display(proposal.sender)} · {proposal.senderOffer.title}</p><p className="my-2 text-xs text-slate-400">{proposal.status}</p>{proposal.status === "ACCEPTED" && proposal.conversationId && <button className={secondary} onClick={() => void loadMessages(proposal.conversationId!)}>{t.openChat}</button>}{proposal.status === "PENDING" && <div className="flex gap-2"><button className={button} disabled={busy} onClick={() => void decideProposal(proposal.id, true)}>{t.accept}</button><button className={secondary} disabled={busy} onClick={() => void decideProposal(proposal.id, false)}>{t.decline}</button></div>}</div>) : <p className="text-sm text-slate-500">{t.noItems}</p>}
       </section>
       <section className={section}>
         <h2 className="mb-4 text-xl font-bold">{t.sent}</h2>
-        {proposalsOut.length ? proposalsOut.map((proposal) => <p key={proposal.id} className="mb-2 rounded-xl bg-slate-800 p-3">{display(proposal.recipient)} · {proposal.senderOffer.title} · {proposal.status}</p>) : <p className="text-sm text-slate-500">{t.noItems}</p>}
+        {proposalsOut.length ? proposalsOut.map((proposal) => <p key={proposal.id} className="mb-2 rounded-xl bg-slate-800 p-3">{display(proposal.recipient)} · {proposal.senderOffer.title} · {proposal.status} {proposal.status === "ACCEPTED" && proposal.conversationId && <button className={secondary} onClick={() => void loadMessages(proposal.conversationId!)}>{t.openChat}</button>}</p>) : <p className="text-sm text-slate-500">{t.noItems}</p>}
       </section>
       <section className={section}>
         <h2 className="mb-4 text-xl font-bold">{t.chat}</h2>
