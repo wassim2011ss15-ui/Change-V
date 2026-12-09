@@ -2,7 +2,7 @@ name: Format trust-safety branch
 
 on:
   push:
-    branches: [feat/trust-safety-blocking-moderation]
+    branches: ["feat/**"]
 
 permissions:
   contents: write
