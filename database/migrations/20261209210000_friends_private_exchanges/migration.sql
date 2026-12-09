@@ -14,7 +14,8 @@ CREATE TABLE "FriendRequest" (
   "updatedAt" TIMESTAMP(3) NOT NULL,
   CONSTRAINT "FriendRequest_pkey" PRIMARY KEY ("id")
 );
-CREATE UNIQUE INDEX "FriendRequest_senderId_recipientId_key" ON "FriendRequest"("senderId", "recipientId");
+CREATE UNIQUE INDEX "FriendRequest_pending_pair_key" ON "FriendRequest" (LEAST("senderId", "recipientId"), GREATEST("senderId", "recipientId")) WHERE "status" = 'PENDING';
+ALTER TABLE "FriendRequest" ADD CONSTRAINT "FriendRequest_distinct_users_check" CHECK ("senderId" <> "recipientId");
 CREATE INDEX "FriendRequest_recipientId_status_createdAt_idx" ON "FriendRequest"("recipientId", "status", "createdAt");
 CREATE INDEX "FriendRequest_senderId_status_createdAt_idx" ON "FriendRequest"("senderId", "status", "createdAt");
 ALTER TABLE "FriendRequest" ADD CONSTRAINT "FriendRequest_senderId_fkey" FOREIGN KEY ("senderId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -29,6 +30,7 @@ CREATE TABLE "Friendship" (
   CONSTRAINT "Friendship_distinct_users_check" CHECK ("userAId" <> "userBId")
 );
 CREATE UNIQUE INDEX "Friendship_userAId_userBId_key" ON "Friendship"("userAId", "userBId");
+ALTER TABLE "Friendship" ADD CONSTRAINT "Friendship_ordered_pair_check" CHECK ("userAId" < "userBId");
 CREATE INDEX "Friendship_userBId_createdAt_idx" ON "Friendship"("userBId", "createdAt");
 ALTER TABLE "Friendship" ADD CONSTRAINT "Friendship_userAId_fkey" FOREIGN KEY ("userAId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "Friendship" ADD CONSTRAINT "Friendship_userBId_fkey" FOREIGN KEY ("userBId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
