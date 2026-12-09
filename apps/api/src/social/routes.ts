@@ -38,10 +38,15 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
       .safeParse(request.query);
     if (!query.success) return reply.code(400).send({ error: "Invalid search." });
     const { q, page, pageSize } = query.data;
+    const currentUserId = request.authUser!.id;
     const where: Prisma.UserWhereInput = {
-      id: { not: request.authUser!.id },
+      id: { not: currentUserId },
       status: "ACTIVE",
       profile: { is: { displayName: { contains: q, mode: "insensitive" } } },
+      NOT: [
+        { blocksReceived: { some: { blockerId: currentUserId } } },
+        { blocksInitiated: { some: { blockedId: currentUserId } } },
+      ],
     };
     const [users, total] = await Promise.all([
       db.user.findMany({
@@ -57,6 +62,68 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
       users,
       pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
     };
+  });
+
+  app.get("/blocks", async (request) => {
+    const blocks = await db.block.findMany({
+      where: { blockerId: request.authUser!.id },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      select: { blocked: { select: { id: true, profile: { select: { displayName: true, avatarUrl: true } } } } },
+    });
+    return { blocks: blocks.map((entry) => entry.blocked) };
+  });
+
+  app.post<{ Body: unknown }>(
+    "/blocks",
+    { config: { rateLimit: { max: 20, timeWindow: "1 hour" } } },
+    async (request, reply) => {
+      const parsed = z.object({ userId: uuid }).safeParse(request.body);
+      if (!parsed.success || parsed.data.userId === request.authUser!.id) {
+        return reply.code(400).send({ error: "Invalid user to block." });
+      }
+      const blockerId = request.authUser!.id;
+      const blockedId = parsed.data.userId;
+      const target = await db.user.findFirst({ where: { id: blockedId, status: "ACTIVE" }, select: { id: true } });
+      if (!target) return reply.code(404).send({ error: "User not found." });
+      await db.$transaction(async (tx) => {
+        await tx.block.upsert({ where: { blockerId_blockedId: { blockerId, blockedId } }, create: { blockerId, blockedId }, update: {} });
+        const [userAId, userBId] = orderedUserPair(blockerId, blockedId);
+        await tx.friendship.deleteMany({ where: { userAId, userBId } });
+        await tx.friendRequest.updateMany({
+          where: { status: "PENDING", OR: [
+            { senderId: blockerId, recipientId: blockedId },
+            { senderId: blockedId, recipientId: blockerId },
+          ] },
+          data: { status: "DECLINED" },
+        });
+        await tx.exchangeProposal.updateMany({
+          where: { status: "PENDING", OR: [
+            { senderId: blockerId, recipientId: blockedId },
+            { senderId: blockedId, recipientId: blockerId },
+          ] },
+          data: { status: "DECLINED" },
+        });
+        await tx.conversation.updateMany({
+          where: { status: "OPEN", OR: [
+            { participantAId: blockerId, participantBId: blockedId },
+            { participantAId: blockedId, participantBId: blockerId },
+          ] },
+          data: { status: "CLOSED" },
+        });
+      });
+      return reply.code(201).send({ blocked: true });
+    },
+  );
+
+  app.delete<{ Params: { userId: string } }>("/blocks/:userId", async (request, reply) => {
+    const blockedId = uuid.safeParse(request.params.userId);
+    if (!blockedId.success || blockedId.data === request.authUser!.id) {
+      return reply.code(400).send({ error: "Invalid user to unblock." });
+    }
+    const result = await db.block.deleteMany({ where: { blockerId: request.authUser!.id, blockedId: blockedId.data } });
+    if (result.count !== 1) return reply.code(404).send({ error: "Block not found." });
+    return { unblocked: true };
   });
 
   app.get("/notifications", async (request) => {
@@ -228,6 +295,11 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
       const recipientId = parsed.data.recipientId;
       if (!canSendFriendRequest(senderId, recipientId))
         return reply.code(400).send({ error: "You cannot add yourself." });
+      const activeBlock = await db.block.findFirst({ where: { OR: [
+        { blockerId: senderId, blockedId: recipientId },
+        { blockerId: recipientId, blockedId: senderId },
+      ] }, select: { id: true } });
+      if (activeBlock) return reply.code(403).send({ error: "This action is unavailable." });
       const recipient = await db.user.findFirst({
         where: { id: recipientId, status: "ACTIVE" },
         select: { id: true },
@@ -364,6 +436,11 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
       if (!parsed.success) return reply.code(400).send({ error: "Invalid proposal." });
       const senderId = request.authUser!.id;
       const { recipientId, senderOfferId, recipientOfferId } = parsed.data;
+      const activeBlock = await db.block.findFirst({ where: { OR: [
+        { blockerId: senderId, blockedId: recipientId },
+        { blockerId: recipientId, blockedId: senderId },
+      ] }, select: { id: true } });
+      if (activeBlock) return reply.code(403).send({ error: "This action is unavailable." });
       if (
         !canSendPrivateProposal(senderId, recipientId, await areFriends(db, senderId, recipientId))
       ) {
