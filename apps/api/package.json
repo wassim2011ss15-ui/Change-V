@@ -27,7 +27,7 @@
   "devDependencies": {
     "tsx": "4.20.5",
     "typescript": "5.9.2",
-    "@types/nodemailer": "7.0.3",
+    "@types/nodemailer": "6.4.17",
     "vitest": "3.2.4"
   }
 }
