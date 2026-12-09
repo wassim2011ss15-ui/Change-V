@@ -49,7 +49,16 @@ export async function registerOfferRoutes(app: FastifyInstance, db: PrismaClient
     }
 
     const { platform, desiredPlatform, page, pageSize } = parsed.data;
+    const userId = request.authUser!.id;
+    const blockRows = await db.block.findMany({
+      where: { OR: [{ blockerId: userId }, { blockedUserId: userId }] },
+      select: { blockerId: true, blockedUserId: true },
+    });
+    const blockedIds = blockRows.map((row) =>
+      row.blockerId === userId ? row.blockedUserId : row.blockerId,
+    );
     const where: Prisma.OfferWhereInput = {
+      ownerId: { notIn: [userId, ...blockedIds] },
       status: "PUBLISHED",
       ...(platform ? { platform: platformToDb[platform] } : {}),
       ...(desiredPlatform ? { desiredPlatform: platformToDb[desiredPlatform] } : {}),
@@ -234,9 +243,21 @@ export async function registerOfferRoutes(app: FastifyInstance, db: PrismaClient
       return { matches: [] };
     }
 
+    const blockRows = await db.block.findMany({
+      where: {
+        OR: [
+          { blockerId: ownOffer.ownerId },
+          { blockedUserId: ownOffer.ownerId },
+        ],
+      },
+      select: { blockerId: true, blockedUserId: true },
+    });
+    const blockedIds = blockRows.map((row) =>
+      row.blockerId === ownOffer.ownerId ? row.blockedUserId : row.blockerId,
+    );
     const candidates = await db.offer.findMany({
       where: {
-        ownerId: { not: ownOffer.ownerId },
+        ownerId: { not: ownOffer.ownerId, notIn: blockedIds },
         status: "PUBLISHED",
         platform: ownOffer.desiredPlatform,
         desiredPlatform: ownOffer.platform,
