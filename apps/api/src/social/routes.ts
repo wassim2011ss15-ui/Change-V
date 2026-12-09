@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { canDecidePendingRequest, canSendFriendRequest, canSendPrivateProposal, orderedUserPair } from "./policy.js";
 
 const uuid = z.string().uuid();
 const paging = z.object({
@@ -14,12 +15,8 @@ const proposalBody = z.object({
   recipientOfferId: uuid.optional(),
 });
 
-function orderedPair(first: string, second: string): [string, string] {
-  return first < second ? [first, second] : [second, first];
-}
-
 async function areFriends(db: PrismaClient, first: string, second: string): Promise<boolean> {
-  const [userAId, userBId] = orderedPair(first, second);
+  const [userAId, userBId] = orderedUserPair(first, second);
   return Boolean(await db.friendship.findUnique({ where: { userAId_userBId: { userAId, userBId } } }));
 }
 
@@ -86,7 +83,7 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
     if (!parsed.success) return reply.code(400).send({ error: "Invalid recipient." });
     const senderId = request.authUser!.id;
     const recipientId = parsed.data.recipientId;
-    if (senderId === recipientId) return reply.code(400).send({ error: "You cannot add yourself." });
+    if (!canSendFriendRequest(senderId, recipientId)) return reply.code(400).send({ error: "You cannot add yourself." });
     const recipient = await db.user.findFirst({ where: { id: recipientId, status: "ACTIVE" }, select: { id: true } });
     if (!recipient) return reply.code(404).send({ error: "User not found." });
     if (await areFriends(db, senderId, recipientId)) return reply.code(409).send({ error: "Already friends." });
@@ -109,13 +106,13 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
     if (!id.success) return reply.code(400).send({ error: "Invalid request id." });
     const recipientId = request.authUser!.id;
     const result = await db.$transaction(async (tx) => {
-      const pending = await tx.friendRequest.findFirst({ where: { id: id.data, recipientId, status: "PENDING" }, select: { id: true, senderId: true } });
-      if (!pending) return null;
+      const pending = await tx.friendRequest.findFirst({ where: { id: id.data, recipientId }, select: { id: true, senderId: true, status: true } });
+      if (!pending || !canDecidePendingRequest(recipientId, recipientId, pending.status)) return null;
       const sender = await tx.user.findFirst({ where: { id: pending.senderId, status: "ACTIVE" }, select: { id: true } });
       if (!sender) return null;
       const changed = await tx.friendRequest.updateMany({ where: { id: pending.id, recipientId, status: "PENDING" }, data: { status: "ACCEPTED" } });
       if (changed.count !== 1) return null;
-      const [userAId, userBId] = orderedPair(recipientId, pending.senderId);
+      const [userAId, userBId] = orderedUserPair(recipientId, pending.senderId);
       const friendship = await tx.friendship.upsert({
         where: { userAId_userBId: { userAId, userBId } },
         create: { userAId, userBId },
@@ -142,12 +139,12 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
       db.exchangeProposal.findMany({
         where: { recipientId: id },
         orderBy: { createdAt: "desc" },
-        select: { id: true, status: true, createdAt: true, sender: { select: { id: true, profile: { select: { displayName: true } } } }, senderOffer: { select: { id: true, title: true, platform: true } }, recipientOffer: { select: { id: true, title: true, platform: true } } },
+        select: { id: true, status: true, conversationId: true, createdAt: true, sender: { select: { id: true, profile: { select: { displayName: true } } } }, senderOffer: { select: { id: true, title: true, platform: true } }, recipientOffer: { select: { id: true, title: true, platform: true } } },
       }),
       db.exchangeProposal.findMany({
         where: { senderId: id },
         orderBy: { createdAt: "desc" },
-        select: { id: true, status: true, createdAt: true, recipient: { select: { id: true, profile: { select: { displayName: true } } } }, senderOffer: { select: { id: true, title: true, platform: true } }, recipientOffer: { select: { id: true, title: true, platform: true } } },
+        select: { id: true, status: true, conversationId: true, createdAt: true, recipient: { select: { id: true, profile: { select: { displayName: true } } } }, senderOffer: { select: { id: true, title: true, platform: true } }, recipientOffer: { select: { id: true, title: true, platform: true } } },
       }),
     ]);
     return { incoming, outgoing };
@@ -158,7 +155,7 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
     if (!parsed.success) return reply.code(400).send({ error: "Invalid proposal." });
     const senderId = request.authUser!.id;
     const { recipientId, senderOfferId, recipientOfferId } = parsed.data;
-    if (senderId === recipientId || !(await areFriends(db, senderId, recipientId))) {
+    if (!canSendPrivateProposal(senderId, recipientId, await areFriends(db, senderId, recipientId))) {
       return reply.code(403).send({ error: "Private proposals are only available between friends." });
     }
     const [senderOffer, recipient] = await Promise.all([
@@ -184,7 +181,7 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
       if (!proposal) return null;
       const changed = await tx.exchangeProposal.updateMany({ where: { id: proposal.id, recipientId, status: "PENDING" }, data: { status: "ACCEPTED" } });
       if (changed.count !== 1) return null;
-      const [participantAId, participantBId] = orderedPair(proposal.senderId, recipientId);
+      const [participantAId, participantBId] = orderedUserPair(proposal.senderId, recipientId);
       const conversation = await tx.conversation.create({ data: { participantAId, participantBId }, select: { id: true, participantAId: true, participantBId: true, status: true } });
       await tx.exchangeProposal.update({ where: { id: proposal.id }, data: { conversationId: conversation.id } });
       await tx.notification.create({ data: { userId: proposal.senderId, type: "EXCHANGE_PROPOSAL_DECIDED", title: "Proposal accepted", body: "Your private exchange proposal was accepted.", targetType: "conversation", targetId: conversation.id } });
