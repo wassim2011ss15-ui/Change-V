@@ -1,65 +1,85 @@
 # CHANGE V — Repository audit
 
 Audit date: 2026-12-09
-Scope: current default-branch files reviewed before restructuring.
+Branch reviewed: `main`
+Scope: `index.html`, `README.md`, `ROADMAP.md`, `SECURITY.md`, and `.github/workflows/pages.yml`.
 
-## Existing structure
+## 1. Current repository structure
 
-- `index.html`: single-page HTML/CSS/JavaScript prototype. UI, translations, styles, form handling, filtering, and persistence are all in one file.
-- `README.md`: documents the static prototype, local-browser storage, GitHub Pages setup, and limitations.
-- `ROADMAP.md`: separates the static demo from backend, trust-and-safety, and launch work.
-- `SECURITY.md`: prohibits collecting passwords, private email access, recovery codes, and one-time codes; explains that listings are not proof of ownership and that platform transfer rules must be checked.
-- `.github/workflows/pages.yml`: publishes the repository root as a static GitHub Pages artifact.
+| Path | Current role | Findings |
+|---|---|---|
+| `index.html` | Entire application | Single HTML document containing styles, layout, Arabic/English translations, filtering, sorting, offer form, and browser persistence. |
+| `README.md` | Project overview and setup | Correctly describes a static front-end demo and its limitations. |
+| `ROADMAP.md` | Product phases | Separates the prototype, shared marketplace foundation, trust and safety, and controlled launch. |
+| `SECURITY.md` | Security and safe-use policy | Prohibits credential collection and warns that listings are not proof of ownership. |
+| `.github/workflows/pages.yml` | Static deployment | GitHub Actions workflow uploads the repository root as a Pages artifact and deploys it. |
+| `docs/AUDIT.md` | Audit record | Records the initial review and migration constraints. |
 
-## Existing safety notices preserved
+There is no application package structure, server, database, or build system in the reviewed scope.
 
-The following existing warnings remain authoritative and must be retained in the redesigned UI and project documentation:
+## 2. What currently works in the prototype
 
-1. README: this repository is a front-end demo; offers are stored only in the browser that created them; there is no real authentication, shared database, private messaging, ownership verification, escrow, payment handling, or dispute resolution.
-2. README: never request or store passwords, recovery codes, one-time codes, or private email credentials; do not bypass platform security or transfer restrictions; some platforms may prohibit account transfers.
-3. SECURITY: never collect account passwords, email passwords/private email access, recovery codes, one-time passwords, or authentication tokens.
-4. SECURITY: a public listing is not proof of ownership; do not facilitate stolen, compromised, or unauthorized accounts; check current platform rules and use only platform-approved verification/transfer methods.
-5. SECURITY: the static demo has no real moderation, enforcement, or dispute resolution; do not rely on it to protect a transaction.
-6. SECURITY: vulnerability reports must not contain passwords, tokens, or other secrets.
+- Responsive dark interface for desktop and mobile.
+- Arabic and English interface toggle.
+- Five categories: eFootball, Free Fire, Instagram, TikTok, and Facebook.
+- Client-side category filtering, text search, and date sorting.
+- Demo offer creation with a basic same-platform check.
+- Offers are saved in the current browser using `localStorage`.
+- User-provided strings are HTML-escaped before being inserted into listing markup.
+- The UI warns users not to submit passwords, recovery codes, private email access, or verification codes.
 
-These notices are intentionally restated here as an audit record, not as a replacement for the original README or SECURITY policy.
+## 3. Problems and risks
 
-## Problems and risks found
+### Application and data
 
-- No package manager, workspace configuration, build pipeline, application source separation, or dependency lockfile.
-- No backend or API; browser storage is local to one browser and is not a shared marketplace.
-- No database schema, migrations, constraints, indexes, or backup/restore process.
-- No account authentication, email verification, password reset, session lifecycle, or role enforcement.
-- No server-side authorization or validation. Client-side checks are not security boundaries.
-- No private messaging, notifications, matching engine, ratings, reporting workflow, moderator actions, or audit log.
-- The demo form accepts user-provided free text and optional public contact text; there is no server-side secret detection, moderation, or abuse throttling.
-- Listings are not verified and no ownership verification mechanism exists.
-- No privacy policy, terms of use, retention/deletion policy, or legal review.
-- No unit, integration, end-to-end, accessibility, or security tests.
-- The Pages workflow publishes the repository root. A Next.js migration must deliberately replace or reconfigure static publishing; simply moving the old index would break the current Pages site.
-- Existing browser storage data has no migration/export path. Moving the old page should preserve its source under `legacy/`, but its localStorage data will not automatically become database records.
+- `index.html` combines presentation, translations, state, validation, and persistence in one large file; this will become difficult to maintain as features grow.
+- `localStorage` is browser-local. Different visitors do not see a shared marketplace, and clearing browser data can remove the demo listings.
+- Reading stored data uses `JSON.parse` without a recovery path for malformed or incompatible stored values; corrupted local data can prevent the app from starting.
+- Form validation and platform selection checks run only in the browser. They are not security controls and can be bypassed.
+- The optional contact field is displayed in public listings. Users may disclose personal information unintentionally.
+- No server-side validation, abuse throttling, moderation, or secret detection exists.
 
-## Missing before production
+### Missing product capabilities
 
-- Monorepo workspaces and reproducible dependency installation.
-- Next.js/TypeScript/Tailwind web app and a separately deployed typed API.
-- Shared Zod schemas and documented API contracts.
-- PostgreSQL schema, Prisma migrations, safe development-only seed data, and production migration procedure.
-- Secure authentication, session/refresh rotation, email delivery, role-based access control, rate limiting, strict CORS, security headers, and centralized error handling.
-- Server-side offer validation, reciprocal matching rules, messaging safety controls, reporting, moderation, and auditable admin actions.
-- Automated tests and CI, dependency/security scanning, secret scanning, and protected deployment environments.
-- Operational monitoring, incident response, daily database backups, retention, and tested restoration.
-- Privacy/terms drafts reviewed by qualified legal counsel and a platform-by-platform policy review.
+- No registration, authentication, account recovery, sessions, or user roles.
+- No API, shared database, schema, migrations, or database constraints.
+- No listing ownership controls, editing, expiry, deletion, or moderation state.
+- No private messaging, notifications, matching, ratings, reports, blocks, appeals, or admin tools.
+- No ownership verification. A listing must never be described as verified.
+- No privacy policy, terms of service, retention schedule, or user data deletion workflow.
 
-## Migration constraints
+### Quality and operations
 
-- Preserve the original `index.html` under `legacy/` when the new app is ready to become the root experience.
-- Preserve the warnings above in the new UI; do not imply that a listing is verified.
-- Never add fields for credentials belonging to accounts offered for exchange. The app must never request passwords, recovery codes, authentication tokens, or private email access for those accounts.
-- Do not implement a transfer workflow that bypasses a platform's rules. Check each platform's current terms before enabling any exchange-related feature.
-- Treat the current prototype and any future local seed data as non-production. Never seed sample users or offers into production.
-- Do not call the service production-ready until the security, privacy, legal, operational, and restoration checks have passed.
+- No package manager, dependency lockfile, TypeScript configuration, build pipeline, or application-level source separation.
+- No automated unit, integration, end-to-end, accessibility, or security tests were found in the reviewed files.
+- No CI checks for linting, type checking, tests, dependency vulnerabilities, or secret scanning.
+- No production monitoring, incident response process, or tested backup/restore procedure.
+- The Pages workflow deploys the repository root. A future Next.js deployment needs a deliberate workflow and hosting decision; moving or deleting the existing `index.html` without a replacement could break the current site.
+- The Pages artifact is built from `.`; review which repository files are included in the published artifact and narrow the upload path when the deployment structure changes.
 
-## Verification status
+## 4. Existing safety requirements that must remain
 
-This audit is based on reading the five files listed in the scope. No application tests were present to run at audit time. No production services or credentials were configured or tested.
+The existing README and SECURITY policy establish these constraints:
+
+1. This is a front-end demo only. It has no shared marketplace, real authentication, private messaging, ownership verification, escrow, payments, or dispute resolution.
+2. Never request or store passwords, private email credentials/access, recovery codes, one-time codes, or authentication tokens for accounts listed by users.
+3. A public listing is not proof of ownership. Do not facilitate stolen, compromised, or unauthorized accounts.
+4. Some platforms may prohibit or restrict account transfers. Review each platform's current terms and use only platform-approved processes.
+5. The current static demo has no real moderation or enforcement; users must not rely on it to protect an exchange.
+6. Vulnerability reports must not contain passwords, tokens, or other secrets.
+
+These requirements are not optional implementation details. They are release constraints.
+
+## 5. Recommended migration constraints
+
+- Keep the current prototype intact until the replacement application and deployment path have been verified.
+- When the replacement is ready, preserve the original page under `legacy/` rather than silently discarding it.
+- Do not assume old `localStorage` data will migrate into a database. If migration is ever offered, make it an explicit, user-controlled export/import process.
+- Keep all credentials and secrets out of listings, logs, analytics, support tickets, and source control.
+- Do not implement flows that bypass a platform's security or transfer restrictions.
+- Keep development seed data separate from production data.
+- Do not call the service production-ready until security, privacy, platform-policy, legal, operational, and restore tests have passed.
+
+## 6. Verification status
+
+This is a static repository review of the five paths listed in the scope. No application test suite or build command was present in those files, and no tests were run as part of this audit. No production infrastructure, credentials, or live user data were configured or tested.
