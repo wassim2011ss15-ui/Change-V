@@ -47,6 +47,8 @@ jobs:
         run: pnpm db:migrate:deploy
       - name: Run development-only seed
         run: pnpm db:seed:dev
+      - name: Run authentication and authorization tests
+        run: pnpm test
       - name: Lint
         run: pnpm lint
       - name: Check formatting
