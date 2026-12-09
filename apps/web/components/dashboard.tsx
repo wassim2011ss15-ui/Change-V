@@ -460,9 +460,19 @@ export function Dashboard() {
           {friends.length ? (
             <ul className="space-y-2">
               {friends.map((friend) => (
-                <li key={friend.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-800 p-3">
+                <li
+                  key={friend.id}
+                  className="flex items-center justify-between gap-2 rounded-xl bg-slate-800 p-3"
+                >
                   <span>{display(friend)}</span>
-                  <button type="button" disabled={busy} className={secondary} onClick={() => void removeFriend(friend.id)}>{t.removeFriend}</button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className={secondary}
+                    onClick={() => void removeFriend(friend.id)}
+                  >
+                    {t.removeFriend}
+                  </button>
                 </li>
               ))}
             </ul>
