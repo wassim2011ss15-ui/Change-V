@@ -55,13 +55,20 @@ export async function registerMessagingRoutes(
     ]);
     return {
       conversations,
-      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+      pagination: {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.ceil(total / pageSize),
+      },
     };
   });
 
   app.post<{ Body: unknown }>("/conversations", async (request, reply) => {
     const parsed = z.object({ matchId: uuidSchema }).safeParse(request.body);
-    if (!parsed.success) return reply.code(400).send({ error: "Invalid match." });
+    if (!parsed.success) {
+      return reply.code(400).send({ error: "Invalid match." });
+    }
     const match = await db.match.findUnique({
       where: { id: parsed.data.matchId },
       include: {
@@ -69,23 +76,37 @@ export async function registerMessagingRoutes(
         offerB: { select: { ownerId: true } },
       },
     });
-    if (!match) return reply.code(404).send({ error: "Match not found." });
+    if (!match) {
+      return reply.code(404).send({ error: "Match not found." });
+    }
     const userId = request.authUser!.id;
     if (match.offerA.ownerId !== userId && match.offerB.ownerId !== userId) {
-      return reply.code(403).send({ error: "Only a match participant can open its conversation." });
+      return reply.code(403).send({
+        error: "Only a match participant can open its conversation.",
+      });
     }
     if (match.status !== "SUGGESTED" && match.status !== "ACCEPTED") {
-      return reply.code(409).send({ error: "This match is no longer available." });
+      return reply.code(409).send({
+        error: "This match is no longer available.",
+      });
     }
     const participantAId = match.offerA.ownerId;
     const participantBId = match.offerB.ownerId;
     const conversation = await db.$transaction(async (tx) => {
-      await tx.match.update({ where: { id: match.id }, data: { status: "ACCEPTED" } });
+      await tx.match.update({
+        where: { id: match.id },
+        data: { status: "ACCEPTED" },
+      });
       return tx.conversation.upsert({
         where: { matchId: match.id },
         create: { matchId: match.id, participantAId, participantBId },
         update: {},
-        select: { id: true, status: true, participantAId: true, participantBId: true },
+        select: {
+          id: true,
+          status: true,
+          participantAId: true,
+          participantBId: true,
+        },
       });
     });
     return reply.code(200).send({ conversation });
@@ -103,7 +124,9 @@ export async function registerMessagingRoutes(
         where: { id: id.data },
         select: { id: true, participantAId: true, participantBId: true },
       });
-      if (!conversation) return reply.code(404).send({ error: "Conversation not found." });
+      if (!conversation) {
+        return reply.code(404).send({ error: "Conversation not found." });
+      }
       if (
         !canAccessConversation(
           request.authUser!.id,
@@ -111,7 +134,9 @@ export async function registerMessagingRoutes(
           conversation.participantBId,
         )
       ) {
-        return reply.code(403).send({ error: "You cannot access this conversation." });
+        return reply.code(403).send({
+          error: "You cannot access this conversation.",
+        });
       }
       const { page, pageSize } = parsed.data;
       const where = { conversationId: id.data, status: "SENT" as const };
@@ -121,13 +146,23 @@ export async function registerMessagingRoutes(
           orderBy: { createdAt: "desc" },
           skip: (page - 1) * pageSize,
           take: pageSize,
-          select: { id: true, senderId: true, body: true, createdAt: true },
+          select: {
+            id: true,
+            senderId: true,
+            body: true,
+            createdAt: true,
+          },
         }),
         db.message.count({ where }),
       ]);
       return {
         messages: messages.reverse(),
-        pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+        pagination: {
+          page,
+          pageSize,
+          total,
+          totalPages: Math.ceil(total / pageSize),
+        },
       };
     },
   );
@@ -143,9 +178,16 @@ export async function registerMessagingRoutes(
       }
       const conversation = await db.conversation.findUnique({
         where: { id: id.data },
-        select: { id: true, status: true, participantAId: true, participantBId: true },
+        select: {
+          id: true,
+          status: true,
+          participantAId: true,
+          participantBId: true,
+        },
       });
-      if (!conversation) return reply.code(404).send({ error: "Conversation not found." });
+      if (!conversation) {
+        return reply.code(404).send({ error: "Conversation not found." });
+      }
       if (
         !canSendMessage(
           request.authUser!.id,
@@ -154,7 +196,9 @@ export async function registerMessagingRoutes(
           conversation.status,
         )
       ) {
-        return reply.code(403).send({ error: "Messaging is unavailable for this conversation." });
+        return reply.code(403).send({
+          error: "Messaging is unavailable for this conversation.",
+        });
       }
       const recipientId =
         conversation.participantAId === request.authUser!.id
@@ -167,7 +211,13 @@ export async function registerMessagingRoutes(
             senderId: request.authUser!.id,
             body: parsed.data.body,
           },
-          select: { id: true, conversationId: true, senderId: true, body: true, createdAt: true },
+          select: {
+            id: true,
+            conversationId: true,
+            senderId: true,
+            body: true,
+            createdAt: true,
+          },
         });
         await tx.conversation.update({
           where: { id: conversation.id },
@@ -189,25 +239,36 @@ export async function registerMessagingRoutes(
     },
   );
 
-  app.post<{ Params: { id: string } }>("/conversations/:id/close", async (request, reply) => {
-    const id = uuidSchema.safeParse(request.params.id);
-    if (!id.success) return reply.code(400).send({ error: "Invalid conversation id." });
-    const conversation = await db.conversation.findUnique({ where: { id: id.data } });
-    if (!conversation) return reply.code(404).send({ error: "Conversation not found." });
-    if (
-      !canAccessConversation(
-        request.authUser!.id,
-        conversation.participantAId,
-        conversation.participantBId,
-      )
-    ) {
-      return reply.code(403).send({ error: "You cannot close this conversation." });
-    }
-    const updated = await db.conversation.update({
-      where: { id: conversation.id },
-      data: { status: "CLOSED" },
-      select: { id: true, status: true },
-    });
-    return { conversation: updated };
-  });
+  app.post<{ Params: { id: string } }>(
+    "/conversations/:id/close",
+    async (request, reply) => {
+      const id = uuidSchema.safeParse(request.params.id);
+      if (!id.success) {
+        return reply.code(400).send({ error: "Invalid conversation id." });
+      }
+      const conversation = await db.conversation.findUnique({
+        where: { id: id.data },
+      });
+      if (!conversation) {
+        return reply.code(404).send({ error: "Conversation not found." });
+      }
+      if (
+        !canAccessConversation(
+          request.authUser!.id,
+          conversation.participantAId,
+          conversation.participantBId,
+        )
+      ) {
+        return reply.code(403).send({
+          error: "You cannot close this conversation.",
+        });
+      }
+      const updated = await db.conversation.update({
+        where: { id: conversation.id },
+        data: { status: "CLOSED" },
+        select: { id: true, status: true },
+      });
+      return { conversation: updated };
+    },
+  );
 }
