@@ -1,0 +1,37 @@
+name: One-time offers formatting repair
+
+on:
+  push:
+    branches: ["feat/change-v-auth-final"]
+    paths:
+      - ".github/workflows/format-once.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.17.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+      - name: Format offers files
+        run: pnpm exec prettier --write apps/api/src/offers/matching.ts apps/api/src/offers/matching.test.ts apps/api/src/offers/routes.ts
+      - name: Commit formatting and remove one-time workflow
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/api/src/offers/matching.ts apps/api/src/offers/matching.test.ts apps/api/src/offers/routes.ts
+          git rm .github/workflows/format-once.yml
+          git commit -m "style(offers): apply exact Prettier formatting"
+          git push
