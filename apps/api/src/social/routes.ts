@@ -2,6 +2,7 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { canAccessConversation } from "../messaging/policy.js";
+import { isBlockedBetween } from "./block-policy.js";
 import {
   canDecidePendingRequest,
   canSendFriendRequest,
@@ -41,6 +42,10 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
     const where: Prisma.UserWhereInput = {
       id: { not: request.authUser!.id },
       status: "ACTIVE",
+      NOT: [
+        { blocksSent: { some: { blockedUserId: request.authUser!.id } } },
+        { blocksReceived: { some: { blockerId: request.authUser!.id } } },
+      ],
       profile: { is: { displayName: { contains: q, mode: "insensitive" } } },
     };
     const [users, total] = await Promise.all([
@@ -233,6 +238,9 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
         select: { id: true },
       });
       if (!recipient) return reply.code(404).send({ error: "User not found." });
+      if (await isBlockedBetween(db, senderId, recipientId)) {
+        return reply.code(403).send({ error: "This action is unavailable." });
+      }
       if (await areFriends(db, senderId, recipientId))
         return reply.code(409).send({ error: "Already friends." });
       const reverse = await db.friendRequest.findFirst({
@@ -364,6 +372,9 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
       if (!parsed.success) return reply.code(400).send({ error: "Invalid proposal." });
       const senderId = request.authUser!.id;
       const { recipientId, senderOfferId, recipientOfferId } = parsed.data;
+      if (await isBlockedBetween(db, senderId, recipientId)) {
+        return reply.code(403).send({ error: "This action is unavailable." });
+      }
       if (
         !canSendPrivateProposal(senderId, recipientId, await areFriends(db, senderId, recipientId))
       ) {
