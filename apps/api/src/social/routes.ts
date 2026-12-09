@@ -290,7 +290,7 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
         where: { id: pending.senderId, status: "ACTIVE" },
         select: { id: true },
       });
-      if (!sender) return null;
+      if (!sender || (await isBlockedBetween(tx, recipientId, pending.senderId))) return null;
       const changed = await tx.friendRequest.updateMany({
         where: { id: pending.id, recipientId, status: "PENDING" },
         data: { status: "ACCEPTED" },
@@ -407,7 +407,7 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
           where: { userAId_userBId: { userAId, userBId } },
           select: { id: true },
         });
-        if (!friendship) return null;
+        if (!friendship || (await isBlockedBetween(tx, senderId, recipientId))) return null;
         const created = await tx.exchangeProposal.create({
           data: {
             senderId,
