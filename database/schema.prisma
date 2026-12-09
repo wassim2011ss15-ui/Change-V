@@ -344,7 +344,6 @@ model FriendRequest {
   sender      User                @relation("FriendRequestSender", fields: [senderId], references: [id], onDelete: Cascade)
   recipient   User                @relation("FriendRequestRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
 
-  @@unique([senderId, recipientId])
   @@index([recipientId, status, createdAt])
   @@index([senderId, status, createdAt])
 }
