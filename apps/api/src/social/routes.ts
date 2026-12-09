@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { canAccessConversation } from "../messaging/policy.js";
 import {
   canDecidePendingRequest,
   canSendFriendRequest,
@@ -292,6 +293,7 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
       db.exchangeProposal.findMany({
         where: { senderId: id },
         orderBy: { createdAt: "desc" },
+        take: 50,
         select: {
           id: true,
           status: true,
