@@ -2,5 +2,8 @@
 
 - [Repository audit](./AUDIT.md)
 - [Proposed architecture](./ARCHITECTURE.md)
+- [Moderation workflow](./moderation.md)
+- [Privacy notice draft](./PRIVACY_NOTICE_DRAFT.md)
+- [Terms of use draft](./TERMS_DRAFT.md)
 
-Database migrations and schema will be added here as the data model is implemented.
+Database migrations, schema, moderation, and release-policy drafts are documented here. Legal drafts are not ready for publication.
