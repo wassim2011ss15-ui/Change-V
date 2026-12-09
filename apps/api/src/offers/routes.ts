@@ -159,11 +159,9 @@ export async function registerOfferRoutes(
   app.post<{ Body: unknown }>("/offers", async (request, reply) => {
     const parsed = createOfferSchema.safeParse(request.body);
     if (!parsed.success) {
-      return reply
-        .code(400)
-        .send({
-          error: "Invalid offer details or missing policy acknowledgement.",
-        });
+      return reply.code(400).send({
+        error: "Invalid offer details or missing policy acknowledgement.",
+      });
     }
 
     const data = parsed.data;

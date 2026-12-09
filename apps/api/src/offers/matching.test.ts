@@ -9,12 +9,7 @@ const offer = (
   overrides: Partial<{
     id: string;
     ownerId: string;
-    platform:
-      | "EFOOTBALL"
-      | "FREE_FIRE"
-      | "INSTAGRAM"
-      | "TIKTOK"
-      | "FACEBOOK";
+    platform: "EFOOTBALL" | "FREE_FIRE" | "INSTAGRAM" | "TIKTOK" | "FACEBOOK";
     desiredPlatform:
       | "EFOOTBALL"
       | "FREE_FIRE"

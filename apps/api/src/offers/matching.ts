@@ -5,10 +5,7 @@ type MatchableOffer = Pick<
   "id" | "ownerId" | "platform" | "desiredPlatform" | "status"
 >;
 
-export function areOffersCompatible(
-  a: MatchableOffer,
-  b: MatchableOffer,
-): boolean {
+export function areOffersCompatible(a: MatchableOffer, b: MatchableOffer): boolean {
   return (
     a.id !== b.id &&
     a.ownerId !== b.ownerId &&
@@ -21,10 +18,7 @@ export function areOffersCompatible(
   );
 }
 
-export function normalizeOfferPair(
-  a: string,
-  b: string,
-): { offerAId: string; offerBId: string } {
+export function normalizeOfferPair(a: string, b: string): { offerAId: string; offerBId: string } {
   return a.localeCompare(b) <= 0
     ? { offerAId: a, offerBId: b }
     : { offerAId: b, offerBId: a };
