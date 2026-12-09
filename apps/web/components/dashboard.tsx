@@ -592,14 +592,22 @@ export function Dashboard() {
             <textarea
               required
               minLength={10}
-              maxLength={2000}
+              maxLength={1800}
               value={offerDescription}
               onChange={(e) => setOfferDescription(e.target.value)}
               className="w-full rounded-xl border border-slate-600 bg-slate-950 p-3"
               placeholder={t.offerDescription}
             />
             <label className="block text-sm">
-              {t.platformIdentifier}
+              {offerPlatform === "efootball"
+                ? ar ? "معرّف لاعب eFootball" : "eFootball Player ID"
+                : offerPlatform === "freefire"
+                  ? ar ? "معرّف لاعب Free Fire (UID)" : "Free Fire Player UID"
+                  : offerPlatform === "tiktok"
+                    ? ar ? "اسم مستخدم TikTok العام" : "Public TikTok username"
+                    : offerPlatform === "instagram"
+                      ? ar ? "اسم مستخدم Instagram العام" : "Public Instagram username"
+                      : ar ? "رابط الملف العام على Facebook" : "Public Facebook profile URL"}
               <input
                 required
                 minLength={2}
