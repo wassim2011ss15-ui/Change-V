@@ -23,6 +23,11 @@ export function Dashboard() {
   const [offers, setOffers] = useState<Offer[]>([]);
   const [selectedFriend, setSelectedFriend] = useState("");
   const [selectedOffer, setSelectedOffer] = useState("");
+  const [offerTitle, setOfferTitle] = useState("");
+  const [offerDescription, setOfferDescription] = useState("");
+  const [offerPlatform, setOfferPlatform] = useState("efootball");
+  const [desiredPlatform, setDesiredPlatform] = useState("");
+  const [termsAcknowledged, setTermsAcknowledged] = useState(false);
   const [conversationId, setConversationId] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [message, setMessage] = useState("");
@@ -36,7 +41,7 @@ export function Dashboard() {
     search: "ابحث عن مستخدم بالاسم", find: "بحث", add: "إرسال طلب صداقة",
     friends: "الأصدقاء", incoming: "طلبات واردة", outgoing: "طلبات مرسلة",
     accept: "قبول", decline: "رفض", proposals: "عروض التبادل الخاصة",
-    sendProposal: "إرسال عرض لصديق", chooseFriend: "اختر صديقاً", chooseOffer: "اختر عرضك المنشور",
+    createOffer: "نشر عرض عام", offerTitle: "عنوان العرض", offerDescription: "صف العرض", platform: "المنصة", desiredPlatform: "المنصة المطلوبة (اختياري)", publish: "نشر العرض", publicOffers: "العروض العامة", terms: "أفهم شروط المنصة وأن الإعلان لا يثبت ملكية الحساب.", sendProposal: "إرسال عرض لصديق", chooseFriend: "اختر صديقاً", chooseOffer: "اختر عرضك المنشور",
     send: "إرسال العرض", received: "العروض الواردة", sent: "العروض المرسلة",
     openChat: "فتح المحادثة", chat: "المحادثة الخاصة", write: "اكتب رسالة...", sendMessage: "إرسال",
     login: "سجّل الدخول للوصول إلى حسابك.", loading: "جارٍ التحميل...", noItems: "لا توجد عناصر حالياً.",
@@ -47,7 +52,7 @@ export function Dashboard() {
     search: "Search users by display name", find: "Search", add: "Send friend request",
     friends: "Friends", incoming: "Incoming requests", outgoing: "Sent requests",
     accept: "Accept", decline: "Decline", proposals: "Private exchange proposals",
-    sendProposal: "Send a proposal to a friend", chooseFriend: "Choose a friend", chooseOffer: "Choose your published offer",
+    createOffer: "Publish a public offer", offerTitle: "Offer title", offerDescription: "Describe your offer", platform: "Platform", desiredPlatform: "Desired platform (optional)", publish: "Publish offer", publicOffers: "Public offers", terms: "I understand platform rules and that listings do not prove ownership.", sendProposal: "Send a proposal to a friend", chooseFriend: "Choose a friend", chooseOffer: "Choose your published offer",
     send: "Send proposal", received: "Received proposals", sent: "Sent proposals",
     openChat: "Open conversation", chat: "Private conversation", write: "Write a message...", sendMessage: "Send",
     login: "Sign in to access your account.", loading: "Loading...", noItems: "Nothing here yet.",
@@ -109,7 +114,7 @@ export function Dashboard() {
     await run(async () => { await call("/friend-requests/" + id + (accept ? "/accept" : "/decline"), { method: "POST" }); await refresh(); });
   }
 
-  async function sendProposal(event: FormEvent) {
+  async function createOffer(event: FormEvent) {\n    event.preventDefault();\n    await run(async () => {\n      await call("/offers", { method: "POST", body: JSON.stringify({ platform: offerPlatform, ...(desiredPlatform ? { desiredPlatform } : {}), title: offerTitle, description: offerDescription, termsAcknowledged }) });\n      setOfferTitle(""); setOfferDescription(""); setDesiredPlatform(""); setTermsAcknowledged(false);\n      setNotice(ar ? "تم نشر العرض." : "Offer published."); await refresh();\n    });\n  }\n\n  async function sendProposal(event: FormEvent) {
     event.preventDefault();
     await run(async () => {
       await call("/exchange-proposals", { method: "POST", body: JSON.stringify({ recipientId: selectedFriend, senderOfferId: selectedOffer }) });
