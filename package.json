@@ -3,7 +3,9 @@
   "version": "0.2.0",
   "private": true,
   "packageManager": "pnpm@10.17.1",
-  "engines": { "node": ">=22.0.0" },
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "dev": "pnpm --filter @change-v/shared build && pnpm --parallel --filter @change-v/web --filter @change-v/api dev",
     "build": "pnpm --filter @change-v/shared build && pnpm --filter @change-v/api build && pnpm --filter @change-v/web build",
