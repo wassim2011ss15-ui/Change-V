@@ -25,6 +25,7 @@ CHANGE V is an early bilingual (Arabic/English) project foundation. The reposito
 4. Generate Prisma Client: `pnpm db:generate`.
 5. Apply migrations: `pnpm db:migrate:deploy`.
 6. Optional: insert clearly synthetic development data with `pnpm db:seed:dev`.
+7. Set a unique `JWT_ACCESS_SECRET` (at least 32 characters), `NEXT_PUBLIC_API_BASE_URL`, and the SMTP settings in `.env`.
 
 The seed command explicitly sets development mode and refuses to run unless `ALLOW_DEMO_SEED=true`. Never use it in staging or production.
 
@@ -39,16 +40,21 @@ The seed command explicitly sets development mode and refuses to run unless `ALL
 ## Quality commands
 
 ```sh
+pnpm test
 pnpm lint
 pnpm format:check
 pnpm typecheck
 pnpm build
 ```
 
-GitHub Actions validates the Prisma schema, applies migrations to an ephemeral PostgreSQL service, runs the guarded development seed, and builds the workspaces. It does not provision production infrastructure.
+GitHub Actions validates the Prisma schema, applies migrations to an ephemeral PostgreSQL service, runs the guarded development seed, executes Vitest authentication/authorization tests, and builds the workspaces. It does not provision production infrastructure.
 
 ## Security and scope
 
-The schema deliberately has no fields for third-party account passwords, recovery codes, verification codes, private email access, or authentication tokens. `Session.sessionSecretHash` is only a hash of a CHANGE V application's own session secret. The application must never ask users to provide credentials for external platforms.
+`User.passwordHash` is an Argon2id hash used only for CHANGE V sign-in. It is not a credential for any external platform. Email-verification and password-reset tokens are one-time values whose hashes alone are stored in `AuthToken`; refresh tokens are rotated and only their hashes are stored in `Session`. Never collect third-party account passwords, recovery codes, verification codes, private email access, or platform authentication tokens.
+
+Authentication routes are deny-by-default: only explicitly public routes skip the session check. Roles are checked against the current database user on each protected request. Login, registration, refresh, password recovery, and verification endpoints have stricter rate limits. The SMTP provider is configured through `.env`; without SMTP, verification links are logged only in development. The built-in rate limiter is in-memory and must be replaced with a shared store before running multiple API instances.
+
+The web app includes sign-in, registration, email verification, and password reset screens. These screens call the API using `NEXT_PUBLIC_API_BASE_URL`.
 
 Listings are informational and do not prove ownership or transfer eligibility. Check each platform's current terms before enabling any exchange-related workflow. This project does not implement automated account transfer or account credential collection.
