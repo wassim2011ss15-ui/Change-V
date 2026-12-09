@@ -14,6 +14,7 @@ import { registerOfferRoutes } from "./offers/routes.js";
 import { registerMessagingRoutes } from "./messaging/routes.js";
 import { registerSocialRoutes } from "./social/routes.js";
 import { registerBlockRoutes } from "./social/block-routes.js";
+import { registerModerationRoutes } from "./moderation/routes.js";
 
 type EmailSender = typeof sendAuthEmail;
 type AppOptions = {
@@ -546,22 +547,11 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     },
   );
 
-  app.get(
-    "/moderation/reports",
-    { config: { roles: [UserRole.MODERATOR, UserRole.ADMIN] } },
-    async () => ({
-      reports: await db.report.findMany({
-        where: { status: { in: ["OPEN", "REVIEWING"] } },
-        orderBy: { createdAt: "asc" },
-        take: 50,
-      }),
-    }),
-  );
-
   await registerOfferRoutes(app, db);
   await registerMessagingRoutes(app, db);
   await registerSocialRoutes(app, db);
   await registerBlockRoutes(app, db);
+  await registerModerationRoutes(app, db);
 
   app.get("/admin/users", { config: { roles: [UserRole.ADMIN] } }, async () => ({
     users: await db.user.findMany({
