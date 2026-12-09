@@ -560,15 +560,32 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
 
   app.patch<{ Params: { id: string }; Body: unknown }>(
     "/moderation/reports/:id",
-    { config: { roles: [UserRole.MODERATOR, UserRole.ADMIN], rateLimit: { max: 30, timeWindow: "1 hour" } } },
+    {
+      config: {
+        roles: [UserRole.MODERATOR, UserRole.ADMIN],
+        rateLimit: { max: 30, timeWindow: "1 hour" },
+      },
+    },
     async (request, reply) => {
       const id = z.string().uuid().safeParse(request.params.id);
-      const parsed = z.object({
-        status: z.enum(["REVIEWING", "ACTIONED", "DISMISSED"]),
-        action: z.enum(["WARNING", "HIDE_CONTENT", "REMOVE_CONTENT", "SUSPEND_USER", "RESTORE_CONTENT", "DISMISS_REPORT"]).optional(),
-        reason: z.string().trim().min(5).max(1000),
-      }).safeParse(request.body);
-      if (!id.success || !parsed.success) return reply.code(400).send({ error: "Invalid moderation decision." });
+      const parsed = z
+        .object({
+          status: z.enum(["REVIEWING", "ACTIONED", "DISMISSED"]),
+          action: z
+            .enum([
+              "WARNING",
+              "HIDE_CONTENT",
+              "REMOVE_CONTENT",
+              "SUSPEND_USER",
+              "RESTORE_CONTENT",
+              "DISMISS_REPORT",
+            ])
+            .optional(),
+          reason: z.string().trim().min(5).max(1000),
+        })
+        .safeParse(request.body);
+      if (!id.success || !parsed.success)
+        return reply.code(400).send({ error: "Invalid moderation decision." });
       const report = await db.report.findUnique({
         where: { id: id.data },
         select: { id: true, targetType: true, targetId: true, status: true },
@@ -577,67 +594,110 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
         return reply.code(404).send({ error: "Open report not found." });
       }
       const { status, action, reason } = parsed.data;
-      if (status === "REVIEWING" && action) return reply.code(400).send({ error: "A review assignment cannot include an action." });
+      if (status === "REVIEWING" && action)
+        return reply.code(400).send({ error: "A review assignment cannot include an action." });
       if (status === "ACTIONED" && (!action || action === "DISMISS_REPORT")) {
-        return reply.code(400).send({ error: "Choose a moderation action for an actioned report." });
+        return reply
+          .code(400)
+          .send({ error: "Choose a moderation action for an actioned report." });
       }
       if (status === "DISMISSED" && action && action !== "DISMISS_REPORT") {
         return reply.code(400).send({ error: "A dismissed report cannot apply a content action." });
       }
       const selectedAction = status === "DISMISSED" ? "DISMISS_REPORT" : action;
       if (selectedAction === "WARNING" || selectedAction === "SUSPEND_USER") {
-        if (report.targetType !== "USER") return reply.code(400).send({ error: "This action requires a user report." });
+        if (report.targetType !== "USER")
+          return reply.code(400).send({ error: "This action requires a user report." });
       }
-      if (selectedAction === "HIDE_CONTENT" || selectedAction === "REMOVE_CONTENT" || selectedAction === "RESTORE_CONTENT") {
+      if (
+        selectedAction === "HIDE_CONTENT" ||
+        selectedAction === "REMOVE_CONTENT" ||
+        selectedAction === "RESTORE_CONTENT"
+      ) {
         if (report.targetType !== "OFFER" && report.targetType !== "MESSAGE") {
-          return reply.code(400).send({ error: "This action requires an offer or message report." });
+          return reply
+            .code(400)
+            .send({ error: "This action requires an offer or message report." });
         }
       }
 
       try {
         const result = await db.$transaction(async (tx) => {
           if (selectedAction === "WARNING") {
-            await tx.notification.create({ data: {
-              userId: report.targetId,
-              type: "MODERATION_UPDATE",
-              title: "Account warning",
-              body: "A moderator issued a warning about activity on your account.",
-              targetType: "moderation-report",
-              targetId: report.id,
-            } });
+            await tx.notification.create({
+              data: {
+                userId: report.targetId,
+                type: "MODERATION_UPDATE",
+                title: "Account warning",
+                body: "A moderator issued a warning about activity on your account.",
+                targetType: "moderation-report",
+                targetId: report.id,
+              },
+            });
           } else if (selectedAction === "SUSPEND_USER") {
-            const changed = await tx.user.updateMany({ where: { id: report.targetId, status: "ACTIVE" }, data: { status: "SUSPENDED" } });
+            const changed = await tx.user.updateMany({
+              where: { id: report.targetId, status: "ACTIVE" },
+              data: { status: "SUSPENDED" },
+            });
             if (changed.count !== 1) throw new Error("The reported user is no longer active.");
-            await tx.session.updateMany({ where: { userId: report.targetId, revokedAt: null }, data: { revokedAt: new Date() } });
-          } else if (selectedAction === "HIDE_CONTENT" || selectedAction === "REMOVE_CONTENT" || selectedAction === "RESTORE_CONTENT") {
+            await tx.session.updateMany({
+              where: { userId: report.targetId, revokedAt: null },
+              data: { revokedAt: new Date() },
+            });
+          } else if (
+            selectedAction === "HIDE_CONTENT" ||
+            selectedAction === "REMOVE_CONTENT" ||
+            selectedAction === "RESTORE_CONTENT"
+          ) {
             if (report.targetType === "OFFER") {
-              const data = selectedAction === "HIDE_CONTENT" ? { status: "PAUSED" as const } : selectedAction === "REMOVE_CONTENT" ? { status: "REMOVED" as const } : { status: "PUBLISHED" as const };
-              const where = selectedAction === "RESTORE_CONTENT" ? { id: report.targetId, status: { in: ["PAUSED", "REMOVED"] as const } } : { id: report.targetId, status: "PUBLISHED" as const };
+              const data =
+                selectedAction === "HIDE_CONTENT"
+                  ? { status: "PAUSED" as const }
+                  : selectedAction === "REMOVE_CONTENT"
+                    ? { status: "REMOVED" as const }
+                    : { status: "PUBLISHED" as const };
+              const where =
+                selectedAction === "RESTORE_CONTENT"
+                  ? { id: report.targetId, status: { in: ["PAUSED", "REMOVED"] as const } }
+                  : { id: report.targetId, status: "PUBLISHED" as const };
               const changed = await tx.offer.updateMany({ where, data });
               if (changed.count !== 1) throw new Error("The reported offer could not be changed.");
             } else {
-              const data = selectedAction === "HIDE_CONTENT" ? { status: "HIDDEN" as const } : selectedAction === "REMOVE_CONTENT" ? { status: "DELETED" as const } : { status: "SENT" as const };
-              const where = selectedAction === "RESTORE_CONTENT" ? { id: report.targetId, status: { in: ["HIDDEN", "DELETED"] as const } } : { id: report.targetId, status: "SENT" as const };
+              const data =
+                selectedAction === "HIDE_CONTENT"
+                  ? { status: "HIDDEN" as const }
+                  : selectedAction === "REMOVE_CONTENT"
+                    ? { status: "DELETED" as const }
+                    : { status: "SENT" as const };
+              const where =
+                selectedAction === "RESTORE_CONTENT"
+                  ? { id: report.targetId, status: { in: ["HIDDEN", "DELETED"] as const } }
+                  : { id: report.targetId, status: "SENT" as const };
               const changed = await tx.message.updateMany({ where, data });
-              if (changed.count !== 1) throw new Error("The reported message could not be changed.");
+              if (changed.count !== 1)
+                throw new Error("The reported message could not be changed.");
             }
           }
           if (selectedAction && selectedAction !== "DISMISS_REPORT") {
-            await tx.moderationAction.create({ data: {
-              moderatorId: request.authUser!.id,
-              reportId: report.id,
-              targetType: report.targetType,
-              targetId: report.targetId,
-              action: selectedAction,
-              reason,
-            } });
+            await tx.moderationAction.create({
+              data: {
+                moderatorId: request.authUser!.id,
+                reportId: report.id,
+                targetType: report.targetType,
+                targetId: report.targetId,
+                action: selectedAction,
+                reason,
+              },
+            });
           }
-          await tx.auditLog.create({ data: {
-            actorId: request.authUser!.id,
-            action: selectedAction ?? "REPORT_REVIEW_STARTED",
-            targetType: "REPORT",
-            targetId: report.id,
-          } });
+          await tx.auditLog.create({
+            data: {
+              actorId: request.authUser!.id,
+              action: selectedAction ?? "REPORT_REVIEW_STARTED",
+              targetType: "REPORT",
+              targetId: report.id,
+            },
+          });
           return tx.report.update({
             where: { id: report.id },
             data: {
