@@ -51,6 +51,7 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
     const rows = await db.friendship.findMany({
       where: { OR: [{ userAId: id }, { userBId: id }] },
       orderBy: { createdAt: "desc" },
+      take: 50,
       select: {
         userAId: true,
         userBId: true,
@@ -67,11 +68,13 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
       db.friendRequest.findMany({
         where: { recipientId: id, status: "PENDING" },
         orderBy: { createdAt: "desc" },
+        take: 50,
         select: { id: true, createdAt: true, sender: { select: { id: true, profile: { select: { displayName: true, avatarUrl: true } } } } },
       }),
       db.friendRequest.findMany({
         where: { senderId: id, status: "PENDING" },
         orderBy: { createdAt: "desc" },
+        take: 50,
         select: { id: true, createdAt: true, recipient: { select: { id: true, profile: { select: { displayName: true, avatarUrl: true } } } } },
       }),
     ]);
@@ -107,7 +110,7 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
     const recipientId = request.authUser!.id;
     const result = await db.$transaction(async (tx) => {
       const pending = await tx.friendRequest.findFirst({ where: { id: id.data, recipientId }, select: { id: true, senderId: true, status: true } });
-      if (!pending || !canDecidePendingRequest(recipientId, recipientId, pending.status)) return null;
+      if (!pending || !canDecidePendingRequest(request.authUser!.id, recipientId, pending.status)) return null;
       const sender = await tx.user.findFirst({ where: { id: pending.senderId, status: "ACTIVE" }, select: { id: true } });
       if (!sender) return null;
       const changed = await tx.friendRequest.updateMany({ where: { id: pending.id, recipientId, status: "PENDING" }, data: { status: "ACCEPTED" } });
@@ -139,6 +142,7 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
       db.exchangeProposal.findMany({
         where: { recipientId: id },
         orderBy: { createdAt: "desc" },
+        take: 50,
         select: { id: true, status: true, conversationId: true, createdAt: true, sender: { select: { id: true, profile: { select: { displayName: true } } } }, senderOffer: { select: { id: true, title: true, platform: true } }, recipientOffer: { select: { id: true, title: true, platform: true } } },
       }),
       db.exchangeProposal.findMany({
