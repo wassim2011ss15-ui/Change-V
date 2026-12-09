@@ -13,8 +13,18 @@ export default function HomePage() {
         and messaging are not implemented.
       </p>
       <div className="mt-8 flex flex-wrap gap-3">
-        <Link href="/auth/register" className="rounded-xl bg-cyan-400 px-5 py-3 font-bold text-slate-950 hover:bg-cyan-300">Create account</Link>
-        <Link href="/auth/login" className="rounded-xl border border-slate-600 px-5 py-3 font-semibold text-white hover:border-cyan-400">Sign in</Link>
+        <Link
+          href="/auth/register"
+          className="rounded-xl bg-cyan-400 px-5 py-3 font-bold text-slate-950 hover:bg-cyan-300"
+        >
+          Create account
+        </Link>
+        <Link
+          href="/auth/login"
+          className="rounded-xl border border-slate-600 px-5 py-3 font-semibold text-white hover:border-cyan-400"
+        >
+          Sign in
+        </Link>
       </div>
       <section className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {PLATFORMS.map((platform) => (
