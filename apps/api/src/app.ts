@@ -3,13 +3,7 @@ import cors from "@fastify/cors";
 import cookie from "@fastify/cookie";
 import jwt from "@fastify/jwt";
 import rateLimit from "@fastify/rate-limit";
-import {
-  AuthTokenType,
-  Prisma,
-  UserRole,
-  UserStatus,
-  type PrismaClient,
-} from "@prisma/client";
+import { AuthTokenType, Prisma, UserRole, UserStatus, type PrismaClient } from "@prisma/client";
 import { PLATFORMS } from "@change-v/shared";
 import { prisma } from "./db.js";
 import { createOpaqueToken, hashOpaqueToken, hashPassword, verifyPassword } from "./auth/crypto.js";
@@ -106,7 +100,11 @@ function readBody<T>(request: FastifyRequest): T {
 
 function setAuthCookies(reply: FastifyReply, accessToken: string, refreshToken: string): void {
   reply.setCookie(ACCESS_COOKIE, accessToken, cookieOptions("/", ACCESS_COOKIE_SECONDS));
-  reply.setCookie(REFRESH_COOKIE, refreshToken, cookieOptions("/auth", refreshDays() * 24 * 60 * 60));
+  reply.setCookie(
+    REFRESH_COOKIE,
+    refreshToken,
+    cookieOptions("/auth", refreshDays() * 24 * 60 * 60),
+  );
 }
 
 function clearAuthCookies(reply: FastifyReply): void {
@@ -122,7 +120,7 @@ async function createSession(
 ): Promise<void> {
   const refreshToken = createOpaqueToken();
   const expiresAt = new Date(Date.now() + refreshDays() * 24 * 60 * 60 * 1000);
-  await db.session.create({
+  const session = await db.session.create({
     data: {
       userId,
       refreshTokenHash: hashOpaqueToken(refreshToken),
@@ -145,7 +143,9 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   const app = Fastify({ logger: options.logger ?? true });
   app.decorateRequest("authUser", null);
   await app.register(cors, {
-    origin: (process.env.WEB_ORIGIN ?? "http://localhost:3000").split(",").map((origin) => origin.trim()),
+    origin: (process.env.WEB_ORIGIN ?? "http://localhost:3000")
+      .split(",")
+      .map((origin) => origin.trim()),
     credentials: true,
     methods: ["GET", "POST", "OPTIONS"],
     allowedHeaders: ["content-type"],
@@ -170,7 +170,9 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   // Deny by default: only routes explicitly marked public can skip authentication.
   app.addHook("preHandler", async (request, reply) => {
     const origin = request.headers.origin;
-    const allowedOrigins = (process.env.WEB_ORIGIN ?? "http://localhost:3000").split(",").map((value) => value.trim());
+    const allowedOrigins = (process.env.WEB_ORIGIN ?? "http://localhost:3000")
+      .split(",")
+      .map((value) => value.trim());
     if (origin && !allowedOrigins.includes(origin)) {
       return reply.code(403).send({ error: "Request origin is not allowed." });
     }
@@ -180,15 +182,22 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       const claims = await request.jwtVerify<{ sub: string; sid: string }>({ onlyCookie: true });
       const [currentUser, session] = await Promise.all([
         db.user.findUnique({
-        where: { id: claims.sub },
-        select: { id: true, role: true, status: true },
+          where: { id: claims.sub },
+          select: { id: true, role: true, status: true },
         }),
         db.session.findUnique({
           where: { id: claims.sid },
           select: { userId: true, revokedAt: true, expiresAt: true },
         }),
       ]);
-      if (!currentUser || currentUser.status !== UserStatus.ACTIVE || !session || session.userId !== currentUser.id || session.revokedAt || session.expiresAt <= new Date()) {
+      if (
+        !currentUser ||
+        currentUser.status !== UserStatus.ACTIVE ||
+        !session ||
+        session.userId !== currentUser.id ||
+        session.revokedAt ||
+        session.expiresAt <= new Date()
+      ) {
         clearAuthCookies(reply);
         return reply.code(401).send({ error: "Authentication required." });
       }
@@ -196,7 +205,9 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
 
       const allowedRoles = request.routeOptions.config.roles;
       if (allowedRoles && !hasRequiredRole(currentUser.role, allowedRoles)) {
-        return reply.code(403).send({ error: "You do not have permission to access this resource." });
+        return reply
+          .code(403)
+          .send({ error: "You do not have permission to access this resource." });
       }
     } catch {
       clearAuthCookies(reply);
@@ -207,7 +218,12 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   app.get("/health", { config: { public: true } }, async (_request, reply) => {
     try {
       await db.$queryRaw`SELECT 1`;
-      return { status: "ok", database: "connected", service: "change-v-api", supportedPlatforms: PLATFORMS };
+      return {
+        status: "ok",
+        database: "connected",
+        service: "change-v-api",
+        supportedPlatforms: PLATFORMS,
+      };
     } catch {
       return reply.code(503).send({ status: "unavailable", database: "disconnected" });
     }
@@ -219,10 +235,16 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     async (request, reply) => {
       const body = readBody<CredentialsBody>(request);
       const email = normalizedEmail(body.email);
-      if (!email || !validPassword(body.password) || typeof body.displayName !== "string" ||
-          body.displayName.trim().length < 2 || body.displayName.trim().length > 60) {
+      if (
+        !email ||
+        !validPassword(body.password) ||
+        typeof body.displayName !== "string" ||
+        body.displayName.trim().length < 2 ||
+        body.displayName.trim().length > 60
+      ) {
         return reply.code(400).send({
-          error: "Provide a valid email, a password of 12–128 characters, and a display name of 2–60 characters.",
+          error:
+            "Provide a valid email, a password of 12–128 characters, and a display name of 2–60 characters.",
         });
       }
 
@@ -237,9 +259,20 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
           },
           select: { id: true, email: true },
         });
-        const token = await issueOneTimeToken(db, user.id, AuthTokenType.EMAIL_VERIFICATION, 24 * 60 * 60 * 1000);
+        const token = await issueOneTimeToken(
+          db,
+          user.id,
+          AuthTokenType.EMAIL_VERIFICATION,
+          24 * 60 * 60 * 1000,
+        );
         try {
-          await deliverLink(emailSender, email, "Confirm your CHANGE V email", "/auth/verify-email", token);
+          await deliverLink(
+            emailSender,
+            email,
+            "Confirm your CHANGE V email",
+            "/auth/verify-email",
+            token,
+          );
         } catch (error) {
           request.log.error({ err: error }, "Unable to send verification email");
         }
@@ -269,9 +302,12 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       const passwordMatches = user?.passwordHash
         ? await verifyPassword(user.passwordHash, body.password)
         : false;
-      if (!user || !passwordMatches) return reply.code(401).send({ error: "Invalid email or password." });
-      if (user.status !== UserStatus.ACTIVE) return reply.code(403).send({ error: "This account is unavailable." });
-      if (!user.emailVerifiedAt) return reply.code(403).send({ error: "Please verify your email before signing in." });
+      if (!user || !passwordMatches)
+        return reply.code(401).send({ error: "Invalid email or password." });
+      if (user.status !== UserStatus.ACTIVE)
+        return reply.code(403).send({ error: "This account is unavailable." });
+      if (!user.emailVerifiedAt)
+        return reply.code(403).send({ error: "Please verify your email before signing in." });
 
       await createSession(db, request, reply, user.id);
       return {
@@ -307,7 +343,12 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
 
       const nextRefreshToken = createOpaqueToken();
       const rotated = await db.session.updateMany({
-        where: { id: session.id, refreshTokenHash: session.refreshTokenHash, revokedAt: null, expiresAt: { gt: now } },
+        where: {
+          id: session.id,
+          refreshTokenHash: session.refreshTokenHash,
+          revokedAt: null,
+          expiresAt: { gt: now },
+        },
         data: {
           refreshTokenHash: hashOpaqueToken(nextRefreshToken),
           lastUsedAt: now,
@@ -342,7 +383,13 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   app.get("/auth/me", async (request) => {
     const user = await db.user.findUnique({
       where: { id: request.authUser!.id },
-      select: { id: true, email: true, role: true, emailVerifiedAt: true, profile: { select: { displayName: true } } },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        emailVerifiedAt: true,
+        profile: { select: { displayName: true } },
+      },
     });
     return { user };
   });
@@ -352,10 +399,16 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     { config: { public: true, rateLimit: { max: 8, timeWindow: "15 minutes" } } },
     async (request, reply) => {
       const token = readBody<TokenBody>(request).token;
-      if (typeof token !== "string" || token.length < 20) return reply.code(400).send({ error: "Invalid or expired link." });
+      if (typeof token !== "string" || token.length < 20)
+        return reply.code(400).send({ error: "Invalid or expired link." });
       const now = new Date();
       const record = await db.authToken.findFirst({
-        where: { tokenHash: hashOpaqueToken(token), type: AuthTokenType.EMAIL_VERIFICATION, consumedAt: null, expiresAt: { gt: now } },
+        where: {
+          tokenHash: hashOpaqueToken(token),
+          type: AuthTokenType.EMAIL_VERIFICATION,
+          consumedAt: null,
+          expiresAt: { gt: now },
+        },
       });
       if (!record) return reply.code(400).send({ error: "Invalid or expired link." });
       const consumed = await db.authToken.updateMany({
@@ -376,9 +429,20 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       if (email) {
         const user = await db.user.findUnique({ where: { email } });
         if (user && !user.emailVerifiedAt) {
-          const token = await issueOneTimeToken(db, user.id, AuthTokenType.EMAIL_VERIFICATION, 24 * 60 * 60 * 1000);
+          const token = await issueOneTimeToken(
+            db,
+            user.id,
+            AuthTokenType.EMAIL_VERIFICATION,
+            24 * 60 * 60 * 1000,
+          );
           try {
-            await deliverLink(emailSender, email, "Confirm your CHANGE V email", "/auth/verify-email", token);
+            await deliverLink(
+              emailSender,
+              email,
+              "Confirm your CHANGE V email",
+              "/auth/verify-email",
+              token,
+            );
           } catch (error) {
             request.log.error({ err: error }, "Unable to resend verification email");
           }
@@ -396,9 +460,20 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       if (email) {
         const user = await db.user.findUnique({ where: { email } });
         if (user?.passwordHash) {
-          const token = await issueOneTimeToken(db, user.id, AuthTokenType.PASSWORD_RESET, 30 * 60 * 1000);
+          const token = await issueOneTimeToken(
+            db,
+            user.id,
+            AuthTokenType.PASSWORD_RESET,
+            30 * 60 * 1000,
+          );
           try {
-            await deliverLink(emailSender, email, "Reset your CHANGE V password", "/auth/reset-password", token);
+            await deliverLink(
+              emailSender,
+              email,
+              "Reset your CHANGE V password",
+              "/auth/reset-password",
+              token,
+            );
           } catch (error) {
             request.log.error({ err: error }, "Unable to send password reset email");
           }
@@ -413,12 +488,23 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     { config: { public: true, rateLimit: { max: 5, timeWindow: "15 minutes" } } },
     async (request, reply) => {
       const body = readBody<CredentialsBody & TokenBody>(request);
-      if (typeof body.token !== "string" || body.token.length < 20 || !validPassword(body.password)) {
-        return reply.code(400).send({ error: "Provide a valid reset link and a password of 12–128 characters." });
+      if (
+        typeof body.token !== "string" ||
+        body.token.length < 20 ||
+        !validPassword(body.password)
+      ) {
+        return reply
+          .code(400)
+          .send({ error: "Provide a valid reset link and a password of 12–128 characters." });
       }
       const now = new Date();
       const record = await db.authToken.findFirst({
-        where: { tokenHash: hashOpaqueToken(body.token), type: AuthTokenType.PASSWORD_RESET, consumedAt: null, expiresAt: { gt: now } },
+        where: {
+          tokenHash: hashOpaqueToken(body.token),
+          type: AuthTokenType.PASSWORD_RESET,
+          consumedAt: null,
+          expiresAt: { gt: now },
+        },
       });
       if (!record) return reply.code(400).send({ error: "Invalid or expired link." });
       const passwordHash = await hashPassword(body.password);
@@ -447,14 +533,22 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   app.get(
     "/moderation/reports",
     { config: { roles: [UserRole.MODERATOR, UserRole.ADMIN] } },
-    async () => ({ reports: await db.report.findMany({ where: { status: { in: ["OPEN", "REVIEWING"] } }, orderBy: { createdAt: "asc" }, take: 50 }) }),
+    async () => ({
+      reports: await db.report.findMany({
+        where: { status: { in: ["OPEN", "REVIEWING"] } },
+        orderBy: { createdAt: "asc" },
+        take: 50,
+      }),
+    }),
   );
 
-  app.get(
-    "/admin/users",
-    { config: { roles: [UserRole.ADMIN] } },
-    async () => ({ users: await db.user.findMany({ select: { id: true, email: true, role: true, status: true, createdAt: true }, take: 100, orderBy: { createdAt: "desc" } }) }),
-  );
+  app.get("/admin/users", { config: { roles: [UserRole.ADMIN] } }, async () => ({
+    users: await db.user.findMany({
+      select: { id: true, email: true, role: true, status: true, createdAt: true },
+      take: 100,
+      orderBy: { createdAt: "desc" },
+    }),
+  }));
 
   return app;
 }
