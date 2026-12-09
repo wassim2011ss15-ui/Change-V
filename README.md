@@ -1,19 +1,36 @@
 # CHANGE V
 
-A bilingual (Arabic/English) front-end prototype for discovering potential exchanges between gaming and social-platform accounts.
+**CHANGE V** is a bilingual Arabic/English prototype for discovering possible exchanges between gaming and social-platform accounts.
 
-## Included
-- Responsive dark interface
-- Categories: eFootball, Free Fire, Instagram, TikTok, Facebook
-- Search and category filtering
-- Demo offer form
+## Supported categories
+- eFootball
+- Free Fire
+- Instagram
+- TikTok
+- Facebook
+
+## Current prototype
+- Responsive dark interface for mobile and desktop
 - Arabic / English language switch
-- Demo offers saved locally in the current browser using localStorage
+- Category filters, search, and sorting
+- Demo offer creation
+- Demo listings stored in the current browser with `localStorage`
 
-## Run
-Open `index.html` in a modern browser, or enable GitHub Pages for the repository to publish this static prototype.
+## Run locally
+Open `index.html` in a modern browser. No build step is required.
 
-## Important limitations
-This is a front-end demo only. Offers are stored in each visitor's browser and are **not shared** between users. There is no backend, account verification, messaging, escrow, dispute resolution, or authentication.
+## Publish with GitHub Pages
+1. Open the repository's **Settings → Pages**.
+2. Under **Build and deployment**, choose **GitHub Actions** as the source.
+3. Push a change to the `main` branch (or run the Pages workflow manually from **Actions**).
+4. When the workflow succeeds, GitHub will show the published site URL in **Settings → Pages**.
 
-Never collect passwords, recovery codes, one-time codes, or private email credentials. The prototype does not verify ownership. Check each platform's current terms because account transfers may be restricted or prohibited. Build any future verification and exchange flow only with platform-approved methods and appropriate legal/privacy safeguards.
+The workflow is in `.github/workflows/pages.yml`.
+
+## Important: what this is not
+This repository currently contains a **front-end demo**, not a production exchange service. Offers are saved only in the browser that created them; visitors do not share a live marketplace. There is no real user authentication, shared database, private messaging, ownership verification, escrow, payment handling, or dispute-resolution service.
+
+Never request or store passwords, recovery codes, one-time codes, or private email credentials. Do not attempt to bypass a platform's security or transfer restrictions. Some platforms may prohibit account transfers; users must check the current terms and use only platform-approved processes.
+
+## Before a public launch
+Read [SECURITY.md](SECURITY.md) and [ROADMAP.md](ROADMAP.md). A real multi-user service requires a backend, database, abuse reporting, moderation, privacy controls, and a legally reviewed safety model. These cannot be made real by front-end code alone.
