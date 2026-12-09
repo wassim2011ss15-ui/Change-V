@@ -21,7 +21,8 @@
     "nodemailer": "7.0.10",
     "@fastify/cors": "10.0.2",
     "dotenv": "16.6.1",
-    "zod": "3.25.76"
+    "zod": "3.25.76",
+    "@fastify/helmet": "13.0.2"
   },
   "devDependencies": {
     "tsx": "4.20.5",

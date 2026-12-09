@@ -20,6 +20,7 @@ function fakeDatabase(role: UserRole) {
         expiresAt: new Date(Date.now() + 60_000),
       }),
     },
+    $queryRaw: vi.fn().mockResolvedValue([{ "?column?": 1 }]),
   } as unknown as PrismaClient;
 }
 
@@ -71,6 +72,16 @@ describe("API route authorization", () => {
       headers: { cookie: `cv_access=${accessToken}` },
     });
     expect(response.statusCode).toBe(200);
+    await app.close();
+  });
+
+  it("adds secure response headers to API responses", async () => {
+    process.env.JWT_ACCESS_SECRET = "test-secret-long-enough-for-ci-1234567890";
+    const app = await buildApp({ prismaClient: fakeDatabase(UserRole.ADMIN), logger: false });
+    const response = await app.inject({ method: "GET", url: "/health" });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+    expect(response.headers["x-frame-options"]).toBeDefined();
     await app.close();
   });
 });

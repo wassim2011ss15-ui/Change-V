@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import cors from "@fastify/cors";
+import helmet from "@fastify/helmet";
 import cookie from "@fastify/cookie";
 import jwt from "@fastify/jwt";
 import rateLimit from "@fastify/rate-limit";
@@ -142,7 +143,18 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   }
 
   const app = Fastify({ logger: options.logger ?? true });
+  app.setErrorHandler((error, request, reply) => {
+    request.log.error({ err: error }, "Unhandled API request error");
+    const statusCode =
+      error.statusCode && error.statusCode >= 400 && error.statusCode < 500
+        ? error.statusCode
+        : 500;
+    return reply.code(statusCode).send({
+      error: statusCode === 500 ? "Internal server error." : "Request could not be processed.",
+    });
+  });
   app.decorateRequest("authUser", null);
+  await app.register(helmet, { contentSecurityPolicy: false });
   await app.register(cors, {
     origin: (process.env.WEB_ORIGIN ?? "http://localhost:3000")
       .split(",")
