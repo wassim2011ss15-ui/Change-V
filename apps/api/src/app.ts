@@ -404,12 +404,12 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       });
       if (!record) return reply.code(400).send({ error: "Invalid or expired link." });
       const passwordHash = await hashPassword(body.password);
-      await db.$transaction(async (tx) => {
+      const resetApplied = await db.$transaction(async (tx) => {
         const consumed = await tx.authToken.updateMany({
           where: { id: record.id, consumedAt: null, expiresAt: { gt: now } },
           data: { consumedAt: now },
         });
-        if (consumed.count !== 1) throw new Error("RESET_TOKEN_ALREADY_USED");
+        if (consumed.count !== 1) return false;
         await tx.user.update({ where: { id: record.userId }, data: { passwordHash } });
         await tx.session.updateMany({
           where: { userId: record.userId, revokedAt: null },
@@ -419,10 +419,9 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
           where: { userId: record.userId, type: AuthTokenType.PASSWORD_RESET, consumedAt: null },
           data: { consumedAt: now },
         });
-      }).catch((error: unknown) => {
-        if (error instanceof Error && error.message === "RESET_TOKEN_ALREADY_USED") return;
-        throw error;
+        return true;
       });
+      if (!resetApplied) return reply.code(400).send({ error: "Invalid or expired link." });
       return { message: "Password updated. Sign in with your new password." };
     },
   );
