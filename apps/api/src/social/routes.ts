@@ -179,7 +179,10 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
     return { incoming, outgoing };
   });
 
-  app.post<{ Body: unknown }>("/friend-requests", async (request, reply) => {
+  app.post<{ Body: unknown }>(
+    "/friend-requests",
+    { config: { rateLimit: { max: 20, timeWindow: "1 hour" } } },
+    async (request, reply) => {
     const parsed = requestBody.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "Invalid recipient." });
     const senderId = request.authUser!.id;
@@ -308,7 +311,10 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
     return { incoming, outgoing };
   });
 
-  app.post<{ Body: unknown }>("/exchange-proposals", async (request, reply) => {
+  app.post<{ Body: unknown }>(
+    "/exchange-proposals",
+    { config: { rateLimit: { max: 10, timeWindow: "1 hour" } } },
+    async (request, reply) => {
     const parsed = proposalBody.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "Invalid proposal." });
     const senderId = request.authUser!.id;
