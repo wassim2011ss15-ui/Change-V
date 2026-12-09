@@ -248,7 +248,7 @@ export function Dashboard() {
   async function blockUser(id: string) {
     await run(async () => {
       await call("/blocks", { method: "POST", body: JSON.stringify({ userId: id }) });
-      setNotice(ar ? "تم حظر المستخدم وإغلاق المحادثات." : "User blocked and conversations closed.");
+      setNotice(ar ? "تم حظر المستخدم وإغلاق المحادثات. يمكنك إلغاء الحظر من القائمة." : "User blocked and conversations closed. You can unblock them from the list.");
       setUsers((current) => current.filter((person) => person.id !== id));
       await refresh();
     });
