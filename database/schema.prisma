@@ -367,6 +367,7 @@ model ExchangeProposal {
   recipientId      String                @db.Uuid
   senderOfferId    String                @db.Uuid
   recipientOfferId String?               @db.Uuid
+  conversationId    String?               @unique @db.Uuid
   status           ExchangeProposalStatus @default(PENDING)
   createdAt        DateTime              @default(now())
   updatedAt        DateTime              @updatedAt
@@ -374,7 +375,7 @@ model ExchangeProposal {
   recipient        User                  @relation("ProposalRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
   senderOffer      Offer                 @relation("ProposalSenderOffer", fields: [senderOfferId], references: [id], onDelete: Cascade)
   recipientOffer   Offer?                @relation("ProposalRecipientOffer", fields: [recipientOfferId], references: [id], onDelete: SetNull)
-  conversation     Conversation?         @relation("ProposalConversation")
+  conversation     Conversation?         @relation("ProposalConversation", fields: [conversationId], references: [id], onDelete: SetNull)
 
   @@index([recipientId, status, createdAt])
   @@index([senderId, status, createdAt])
