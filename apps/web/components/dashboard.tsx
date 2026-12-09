@@ -600,14 +600,24 @@ export function Dashboard() {
             />
             <label className="block text-sm">
               {offerPlatform === "efootball"
-                ? ar ? "معرّف لاعب eFootball" : "eFootball Player ID"
+                ? ar
+                  ? "معرّف لاعب eFootball"
+                  : "eFootball Player ID"
                 : offerPlatform === "freefire"
-                  ? ar ? "معرّف لاعب Free Fire (UID)" : "Free Fire Player UID"
+                  ? ar
+                    ? "معرّف لاعب Free Fire (UID)"
+                    : "Free Fire Player UID"
                   : offerPlatform === "tiktok"
-                    ? ar ? "اسم مستخدم TikTok العام" : "Public TikTok username"
+                    ? ar
+                      ? "اسم مستخدم TikTok العام"
+                      : "Public TikTok username"
                     : offerPlatform === "instagram"
-                      ? ar ? "اسم مستخدم Instagram العام" : "Public Instagram username"
-                      : ar ? "رابط الملف العام على Facebook" : "Public Facebook profile URL"}
+                      ? ar
+                        ? "اسم مستخدم Instagram العام"
+                        : "Public Instagram username"
+                      : ar
+                        ? "رابط الملف العام على Facebook"
+                        : "Public Facebook profile URL"}
               <input
                 required
                 minLength={2}
