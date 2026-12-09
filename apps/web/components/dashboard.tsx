@@ -22,6 +22,7 @@ type Proposal = {
   recipientOffer?: { title: string; platform: string } | null;
 };
 type Message = { id: string; senderId: string; body: string; createdAt: string };
+type NotificationItem = { id: string; title: string; body: string; readAt: string | null; createdAt: string };
 
 export function Dashboard() {
   const [lang, setLang] = useState<"en" | "ar">("ar");
@@ -34,6 +35,11 @@ export function Dashboard() {
   const [proposalsIn, setProposalsIn] = useState<Proposal[]>([]);
   const [proposalsOut, setProposalsOut] = useState<Proposal[]>([]);
   const [offers, setOffers] = useState<Offer[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [reportTarget, setReportTarget] = useState<{ type: "USER" | "OFFER"; id: string; label: string } | null>(null);
+  const [reportReason, setReportReason] = useState("");
+  const [reportDetails, setReportDetails] = useState("");
   const [selectedFriend, setSelectedFriend] = useState("");
   const [selectedOffer, setSelectedOffer] = useState("");
   const [offerTitle, setOfferTitle] = useState("");
@@ -92,6 +98,14 @@ export function Dashboard() {
             pending: "قيد الانتظار",
             accepted: "مقبول",
             declined: "مرفوض",
+            notifications: "الإشعارات",
+            markRead: "تحديد كمقروء",
+            report: "إبلاغ",
+            reportTitle: "إرسال بلاغ",
+            reportReason: "سبب البلاغ",
+            reportDetails: "تفاصيل إضافية (اختياري)",
+            submitReport: "إرسال البلاغ",
+            cancel: "إلغاء",
           }
         : {
             title: "CHANGE V community",
@@ -133,6 +147,14 @@ export function Dashboard() {
             pending: "Pending",
             accepted: "Accepted",
             declined: "Declined",
+            notifications: "Notifications",
+            markRead: "Mark as read",
+            report: "Report",
+            reportTitle: "Submit a report",
+            reportReason: "Reason for report",
+            reportDetails: "Additional details (optional)",
+            submitReport: "Submit report",
+            cancel: "Cancel",
           },
     [ar],
   );
@@ -149,12 +171,13 @@ export function Dashboard() {
   }, []);
 
   const refresh = useCallback(async () => {
-    const [meData, friendData, requestData, proposalData, offerData] = await Promise.all([
+    const [meData, friendData, requestData, proposalData, offerData, notificationData] = await Promise.all([
       call<{ user: Person }>("/auth/me"),
       call<{ friends: Person[] }>("/friends"),
       call<{ incoming: FriendRequest[]; outgoing: FriendRequest[] }>("/friend-requests"),
       call<{ incoming: Proposal[]; outgoing: Proposal[] }>("/exchange-proposals"),
       call<{ offers: Offer[] }>("/offers?page=1&pageSize=50"),
+      call<{ notifications: NotificationItem[]; unreadCount: number }>("/notifications"),
     ]);
     setMe(meData.user);
     setFriends(friendData.friends);
@@ -163,6 +186,8 @@ export function Dashboard() {
     setProposalsIn(proposalData.incoming);
     setProposalsOut(proposalData.outgoing);
     setOffers(offerData.offers);
+    setNotifications(notificationData.notifications);
+    setUnreadCount(notificationData.unreadCount);
   }, [call]);
 
   useEffect(() => {
@@ -281,6 +306,33 @@ export function Dashboard() {
     });
   }
 
+  async function markNotificationRead(id: string) {
+    await run(async () => {
+      await call("/notifications/" + id + "/read", { method: "PATCH" });
+      await refresh();
+    });
+  }
+
+  async function submitReport(event: FormEvent) {
+    event.preventDefault();
+    if (!reportTarget) return;
+    await run(async () => {
+      await call("/reports", {
+        method: "POST",
+        body: JSON.stringify({
+          targetType: reportTarget.type,
+          targetId: reportTarget.id,
+          reason: reportReason,
+          ...(reportDetails.trim() ? { details: reportDetails.trim() } : {}),
+        }),
+      });
+      setReportTarget(null);
+      setReportReason("");
+      setReportDetails("");
+      setNotice(ar ? "تم إرسال البلاغ للمراجعة." : "Report submitted for review.");
+    });
+  }
+
   async function logout() {
     await run(async () => {
       await call("/auth/logout", { method: "POST" });
@@ -344,6 +396,36 @@ export function Dashboard() {
           {notice}
         </p>
       )}
+      {reportTarget && (
+        <section className={section + " mb-5"}>
+          <h2 className="mb-3 text-xl font-bold">{t.reportTitle}: {reportTarget.label}</h2>
+          <form onSubmit={submitReport} className="space-y-3">
+            <input required minLength={3} maxLength={120} value={reportReason} onChange={(e) => setReportReason(e.target.value)} className="w-full rounded-xl border border-slate-600 bg-slate-950 p-3" placeholder={t.reportReason} />
+            <textarea maxLength={2000} value={reportDetails} onChange={(e) => setReportDetails(e.target.value)} className="w-full rounded-xl border border-slate-600 bg-slate-950 p-3" placeholder={t.reportDetails} />
+            <div className="flex gap-2">
+              <button disabled={busy} className={button}>{t.submitReport}</button>
+              <button type="button" disabled={busy} className={secondary} onClick={() => setReportTarget(null)}>{t.cancel}</button>
+            </div>
+          </form>
+        </section>
+      )}
+      <section className={section + " mb-5"}>
+        <h2 className="mb-4 text-xl font-bold">{t.notifications} ({unreadCount})</h2>
+        {notifications.length ? (
+          <ul className="space-y-2">
+            {notifications.map((item) => (
+              <li key={item.id} className="flex items-start justify-between gap-3 rounded-xl bg-slate-800 p-3">
+                <div>
+                  <p className="font-semibold">{item.title}</p>
+                  <p className="text-sm text-slate-300">{item.body}</p>
+                  <p className="mt-1 text-xs text-slate-500">{new Date(item.createdAt).toLocaleString(ar ? "ar" : "en")}</p>
+                </div>
+                {!item.readAt && <button disabled={busy} className={secondary} onClick={() => void markNotificationRead(item.id)}>{t.markRead}</button>}
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm text-slate-500">{t.noItems}</p>}
+      </section>
       <div className="grid gap-5 lg:grid-cols-2">
         <section className={section}>
           <h2 className="mb-4 text-xl font-bold">{t.search}</h2>
@@ -367,9 +449,14 @@ export function Dashboard() {
                 className="flex items-center justify-between gap-2 rounded-xl bg-slate-800 p-3"
               >
                 <span>{display(user)}</span>
-                <button disabled={busy} onClick={() => void sendFriend(user.id)} className={button}>
-                  {t.add}
-                </button>
+                <div className="flex gap-2">
+                  <button disabled={busy} onClick={() => void sendFriend(user.id)} className={button}>
+                    {t.add}
+                  </button>
+                  <button disabled={busy} onClick={() => setReportTarget({ type: "USER", id: user.id, label: display(user) })} className={secondary}>
+                    {t.report}
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
@@ -443,11 +530,18 @@ export function Dashboard() {
           {offers.length ? (
             <ul className="space-y-2">
               {offers.map((offer) => (
-                <li key={offer.id} className="rounded-xl bg-slate-800 p-3">
-                  <p className="font-semibold">{offer.title}</p>
-                  <p className="text-xs text-slate-400">
-                    {offer.owner.profile?.displayName ?? "CHANGE V user"} · {offer.platform}
-                  </p>
+                <li key={offer.id} className="flex items-center justify-between gap-3 rounded-xl bg-slate-800 p-3">
+                  <div>
+                    <p className="font-semibold">{offer.title}</p>
+                    <p className="text-xs text-slate-400">
+                      {offer.owner.profile?.displayName ?? "CHANGE V user"} · {offer.platform}
+                    </p>
+                  </div>
+                  {offer.owner.id !== me.id && (
+                    <button disabled={busy} className={secondary} onClick={() => setReportTarget({ type: "OFFER", id: offer.id, label: offer.title })}>
+                      {t.report}
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
