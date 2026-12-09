@@ -39,15 +39,6 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
-      - name: Format source files and export formatted content for review
-        run: |
-          pnpm exec prettier --write "apps/**/*.{ts,tsx,css}" "packages/**/*.ts" "database/**/*.ts" "*.{json,mjs,yml,yaml}"
-          for file in apps/api/src/app.ts apps/web/app/page.tsx apps/web/app/auth/login/page.tsx apps/web/app/auth/register/page.tsx apps/web/app/auth/forgot-password/page.tsx apps/web/app/auth/reset-password/page.tsx apps/web/app/auth/verify-email/page.tsx apps/web/components/auth-form.tsx; do
-            echo "FORMATTED_FILE_BEGIN:$file"
-            base64 -w0 "$file"
-            echo
-            echo "FORMATTED_FILE_END:$file"
-          done
       - name: Validate Prisma schema
         run: pnpm db:validate
       - name: Generate Prisma Client
