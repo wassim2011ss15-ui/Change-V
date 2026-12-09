@@ -31,3 +31,5 @@ Both referenced offers must be published and owned by the corresponding user. Pr
 ## Safety
 
 CHANGE V does not collect external platform passwords, verification codes, recovery codes, or login tokens. A public profile or offer is not proof of account ownership. Users should check each platform's current rules and only proceed with activity permitted by those rules.
+
+The home dashboard supports Arabic and English, creates public listings, searches for friends, manages requests, sends private proposals, and opens accepted proposal conversations.
