@@ -524,6 +524,22 @@ export function Dashboard() {
           <p className="text-sm text-slate-500">{t.noItems}</p>
         )}
       </section>
+      <section className={section + " mb-5"}>
+        <h2 className="mb-3 text-xl font-bold">{ar ? "صفحات المنصات" : "Platform pages"}</h2>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+          {[
+            ["efootball", "eFootball"],
+            ["freefire", "Free Fire"],
+            ["tiktok", "TikTok"],
+            ["instagram", "Instagram"],
+            ["facebook", "Facebook"],
+          ].map(([slug, label]) => (
+            <a key={slug} href={"/platforms/" + slug} className="rounded-xl border border-slate-600 bg-slate-800 px-3 py-3 text-center font-semibold hover:border-cyan-300">
+              {label}
+            </a>
+          ))}
+        </div>
+      </section>
       <div className="grid gap-5 lg:grid-cols-2">
         <section className={section}>
           <h2 className="mb-4 text-xl font-bold">{t.search}</h2>
