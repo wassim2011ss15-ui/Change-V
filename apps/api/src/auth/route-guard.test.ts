@@ -12,6 +12,7 @@ function fakeDatabase(role: UserRole) {
     },
     report: {
       findMany: vi.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(0),
     },
     session: {
       findUnique: vi.fn().mockResolvedValue({
