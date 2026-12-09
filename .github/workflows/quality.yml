@@ -27,7 +27,7 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql://changev:changev_test_only@localhost:5432/changev_test
-      NODE_ENV: development
+      NODE_ENV: production
       ALLOW_DEMO_SEED: "true"
     steps:
       - uses: actions/checkout@v4
