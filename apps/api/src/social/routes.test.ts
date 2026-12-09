@@ -15,6 +15,7 @@ function fakeDatabase() {
         status: UserStatus.ACTIVE,
       }),
       findFirst: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     session: {
       findUnique: vi.fn().mockResolvedValue({
@@ -22,6 +23,7 @@ function fakeDatabase() {
         revokedAt: null,
         expiresAt: new Date(Date.now() + 60_000),
       }),
+      updateMany: vi.fn().mockResolvedValue({ count: 2 }),
     },
     friendship: {
       findUnique: vi.fn().mockResolvedValue(null),
@@ -48,14 +50,24 @@ function fakeDatabase() {
     },
     offer: {
       findFirst: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     notification: {
       create: vi.fn(),
       findMany: vi.fn().mockResolvedValue([]),
       count: vi.fn().mockResolvedValue(0),
     },
-    report: { create: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
-    message: { findUnique: vi.fn() },
+    report: {
+      create: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      findUnique: vi.fn(),
+      update: vi
+        .fn()
+        .mockResolvedValue({ id: "report-id", status: "ACTIONED", assigneeId: userId }),
+    },
+    moderationAction: { create: vi.fn() },
+    auditLog: { create: vi.fn() },
+    message: { findUnique: vi.fn(), updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     conversation: { create: vi.fn(), updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     $transaction: vi.fn(),
     $queryRaw: vi.fn().mockResolvedValue([{ "?column?": 1 }]),
@@ -215,6 +227,103 @@ describe("social API authorization and validation", () => {
     });
     expect(response.statusCode).toBe(403);
     expect(db.friendRequest.create).not.toHaveBeenCalled();
+    await app.close();
+  });
+  it("denies report decisions to regular users", async () => {
+    const db = fakeDatabase();
+    const { app, headers } = await authenticatedApp(db);
+    const response = await app.inject({
+      method: "PATCH",
+      url: "/moderation/reports/66666666-6666-4666-8666-666666666666",
+      headers,
+      payload: { status: "REVIEWING", reason: "Reviewing this report" },
+    });
+    expect(response.statusCode).toBe(403);
+    expect(db.report.findUnique).not.toHaveBeenCalled();
+    await app.close();
+  });
+
+  it("allows moderators to assign a report for review", async () => {
+    const db = fakeDatabase();
+    db.user.findUnique.mockResolvedValue({
+      id: userId,
+      role: UserRole.MODERATOR,
+      status: UserStatus.ACTIVE,
+    });
+    db.report.findUnique.mockResolvedValue({
+      id: "66666666-6666-4666-8666-666666666666",
+      targetType: "USER",
+      targetId: otherUserId,
+      status: "OPEN",
+    });
+    db.report.update.mockResolvedValue({
+      id: "66666666-6666-4666-8666-666666666666",
+      status: "REVIEWING",
+      assigneeId: userId,
+      resolvedAt: null,
+    });
+    const { app, headers } = await authenticatedApp(db);
+    const response = await app.inject({
+      method: "PATCH",
+      url: "/moderation/reports/66666666-6666-4666-8666-666666666666",
+      headers,
+      payload: { status: "REVIEWING", reason: "Starting a manual review" },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(db.report.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: "REVIEWING", assigneeId: userId }),
+      }),
+    );
+    expect(db.auditLog.create).toHaveBeenCalled();
+    await app.close();
+  });
+
+  it("suspends a reported user, revokes sessions, and records the moderation action", async () => {
+    const db = fakeDatabase();
+    db.user.findUnique.mockResolvedValue({
+      id: userId,
+      role: UserRole.ADMIN,
+      status: UserStatus.ACTIVE,
+    });
+    db.report.findUnique.mockResolvedValue({
+      id: "66666666-6666-4666-8666-666666666666",
+      targetType: "USER",
+      targetId: otherUserId,
+      status: "OPEN",
+    });
+    db.report.update.mockResolvedValue({
+      id: "66666666-6666-4666-8666-666666666666",
+      status: "ACTIONED",
+      assigneeId: userId,
+    });
+    const { app, headers } = await authenticatedApp(db);
+    const response = await app.inject({
+      method: "PATCH",
+      url: "/moderation/reports/66666666-6666-4666-8666-666666666666",
+      headers,
+      payload: {
+        status: "ACTIONED",
+        action: "SUSPEND_USER",
+        reason: "Repeated serious abuse reports",
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(db.user.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: otherUserId, status: "ACTIVE" },
+        data: { status: "SUSPENDED" },
+      }),
+    );
+    expect(db.session.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: otherUserId, revokedAt: null } }),
+    );
+    expect(db.moderationAction.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ action: "SUSPEND_USER", targetId: otherUserId }),
+      }),
+    );
+    expect(db.auditLog.create).toHaveBeenCalled();
     await app.close();
   });
 });
