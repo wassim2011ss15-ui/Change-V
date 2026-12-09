@@ -98,6 +98,22 @@ export async function registerModerationRoutes(
         return { actioned: true, status: "DISMISSED" };
       }
 
+      if (action === "WARNING") {
+        await db.$transaction(async (tx) => {
+          await tx.report.update({
+            where: { id: report.id },
+            data: { status: "ACTIONED", assigneeId: moderatorId, resolvedAt: new Date() },
+          });
+          await tx.moderationAction.create({
+            data: { moderatorId, reportId: report.id, targetType: report.targetType, targetId: report.targetId, action, reason },
+          });
+          await tx.auditLog.create({
+            data: { actorId: moderatorId, action: "MODERATION_WARNING", targetType: report.targetType, targetId: report.targetId },
+          });
+        });
+        return { actioned: true, status: "ACTIONED" };
+      }
+
       if (action === "SUSPEND_USER") {
         if (report.targetType !== "USER" || report.targetId === moderatorId) {
           return reply.code(400).send({ error: "This action is not valid for the reported target." });
