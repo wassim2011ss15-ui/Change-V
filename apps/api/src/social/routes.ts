@@ -379,7 +379,9 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
         return created;
       });
       if (!proposal) {
-        return reply.code(403).send({ error: "Private proposals are only available between friends." });
+        return reply
+          .code(403)
+          .send({ error: "Private proposals are only available between friends." });
       }
       return reply.code(201).send({ proposal });
     },
