@@ -8,8 +8,8 @@ export default function HomePage() {
         A safer place to <span className="text-accent">discover.</span>
       </h1>
       <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-300">
-        The new application foundation is ready. This page is an early shell; accounts,
-        listings, and messaging are not implemented.
+        The new application foundation is ready. This page is an early shell; accounts, listings,
+        and messaging are not implemented.
       </p>
       <section className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {PLATFORMS.map((platform) => (
@@ -20,9 +20,9 @@ export default function HomePage() {
         ))}
       </section>
       <p className="mt-12 rounded-xl border border-amber-700/50 bg-amber-950/30 p-4 text-sm text-amber-100">
-        Safety note: never share passwords, recovery codes, verification codes, or private
-        email access. Listings are not proof of ownership, and platform transfer rules may
-        prohibit account transfers.
+        Safety note: never share passwords, recovery codes, verification codes, or private email
+        access. Listings are not proof of ownership, and platform transfer rules may prohibit
+        account transfers.
       </p>
     </main>
   );
