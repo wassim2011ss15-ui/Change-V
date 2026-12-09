@@ -13,6 +13,13 @@ function fakeDatabase(role: UserRole) {
     report: {
       findMany: vi.fn().mockResolvedValue([]),
     },
+    session: {
+      findUnique: vi.fn().mockResolvedValue({
+        userId: "test-user",
+        revokedAt: null,
+        expiresAt: new Date(Date.now() + 60_000),
+      }),
+    },
   } as unknown as PrismaClient;
 }
 
@@ -35,7 +42,7 @@ describe("API route authorization", () => {
     process.env.JWT_ACCESS_SECRET = "test-secret-long-enough-for-ci-1234567890";
     const app = await buildApp({ prismaClient: fakeDatabase(UserRole.MODERATOR), logger: false });
     await app.ready();
-    const accessToken = app.jwt.sign({ sub: "test-user" });
+    const accessToken = app.jwt.sign({ sub: "test-user", sid: "test-session" });
 
     const moderationResponse = await app.inject({
       method: "GET",
