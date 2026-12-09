@@ -656,10 +656,10 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
                   : selectedAction === "REMOVE_CONTENT"
                     ? { status: "REMOVED" as const }
                     : { status: "PUBLISHED" as const };
-              const where =
+              const where: Prisma.OfferWhereInput =
                 selectedAction === "RESTORE_CONTENT"
-                  ? { id: report.targetId, status: { in: ["PAUSED", "REMOVED"] as const } }
-                  : { id: report.targetId, status: "PUBLISHED" as const };
+                  ? { id: report.targetId, status: { in: ["PAUSED", "REMOVED"] } }
+                  : { id: report.targetId, status: "PUBLISHED" };
               const changed = await tx.offer.updateMany({ where, data });
               if (changed.count !== 1) throw new Error("The reported offer could not be changed.");
             } else {
@@ -669,10 +669,10 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
                   : selectedAction === "REMOVE_CONTENT"
                     ? { status: "DELETED" as const }
                     : { status: "SENT" as const };
-              const where =
+              const where: Prisma.MessageWhereInput =
                 selectedAction === "RESTORE_CONTENT"
-                  ? { id: report.targetId, status: { in: ["HIDDEN", "DELETED"] as const } }
-                  : { id: report.targetId, status: "SENT" as const };
+                  ? { id: report.targetId, status: { in: ["HIDDEN", "DELETED"] } }
+                  : { id: report.targetId, status: "SENT" };
               const changed = await tx.message.updateMany({ where, data });
               if (changed.count !== 1)
                 throw new Error("The reported message could not be changed.");
