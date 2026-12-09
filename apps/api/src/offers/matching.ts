@@ -1,9 +1,6 @@
 import type { Offer } from "@prisma/client";
 
-type MatchableOffer = Pick<
-  Offer,
-  "id" | "ownerId" | "platform" | "desiredPlatform" | "status"
->;
+type MatchableOffer = Pick<Offer, "id" | "ownerId" | "platform" | "desiredPlatform" | "status">;
 
 export function areOffersCompatible(a: MatchableOffer, b: MatchableOffer): boolean {
   return (
@@ -19,9 +16,7 @@ export function areOffersCompatible(a: MatchableOffer, b: MatchableOffer): boole
 }
 
 export function normalizeOfferPair(a: string, b: string): { offerAId: string; offerBId: string } {
-  return a.localeCompare(b) <= 0
-    ? { offerAId: a, offerBId: b }
-    : { offerAId: b, offerBId: a };
+  return a.localeCompare(b) <= 0 ? { offerAId: a, offerBId: b } : { offerAId: b, offerBId: a };
 }
 
 export function canManageOffer(userId: string, ownerId: string): boolean {

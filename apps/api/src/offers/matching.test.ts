@@ -1,22 +1,12 @@
 import { describe, expect, it } from "vitest";
-import {
-  areOffersCompatible,
-  canManageOffer,
-  normalizeOfferPair,
-} from "./matching.js";
+import { areOffersCompatible, canManageOffer, normalizeOfferPair } from "./matching.js";
 
 const offer = (
   overrides: Partial<{
     id: string;
     ownerId: string;
     platform: "EFOOTBALL" | "FREE_FIRE" | "INSTAGRAM" | "TIKTOK" | "FACEBOOK";
-    desiredPlatform:
-      | "EFOOTBALL"
-      | "FREE_FIRE"
-      | "INSTAGRAM"
-      | "TIKTOK"
-      | "FACEBOOK"
-      | null;
+    desiredPlatform: "EFOOTBALL" | "FREE_FIRE" | "INSTAGRAM" | "TIKTOK" | "FACEBOOK" | null;
     status: "PUBLISHED" | "PAUSED" | "DRAFT" | "CLOSED" | "REMOVED";
   }> = {},
 ) => ({
