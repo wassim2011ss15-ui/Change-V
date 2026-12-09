@@ -59,6 +59,45 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
     };
   });
 
+  app.get("/notifications", async (request) => {
+    const userId = request.authUser!.id;
+    const [notifications, unreadCount] = await Promise.all([
+      db.notification.findMany({
+        where: { userId },
+        orderBy: { createdAt: "desc" },
+        take: 50,
+        select: {
+          id: true,
+          type: true,
+          title: true,
+          body: true,
+          targetType: true,
+          targetId: true,
+          readAt: true,
+          createdAt: true,
+        },
+      }),
+      db.notification.count({ where: { userId, readAt: null } }),
+    ]);
+    return { notifications, unreadCount };
+  });
+
+  app.patch<{ Params: { id: string } }>("/notifications/:id/read", async (request, reply) => {
+    const id = uuid.safeParse(request.params.id);
+    if (!id.success) return reply.code(400).send({ error: "Invalid notification id." });
+    const userId = request.authUser!.id;
+    const notification = await db.notification.findFirst({
+      where: { id: id.data, userId },
+      select: { id: true },
+    });
+    if (!notification) return reply.code(404).send({ error: "Notification not found." });
+    await db.notification.updateMany({
+      where: { id: notification.id, userId, readAt: null },
+      data: { readAt: new Date() },
+    });
+    return { read: true };
+  });
+
   app.get("/friends", async (request) => {
     const id = request.authUser!.id;
     const rows = await db.friendship.findMany({
