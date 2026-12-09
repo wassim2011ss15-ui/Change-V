@@ -534,7 +534,11 @@ export function Dashboard() {
             ["instagram", "Instagram"],
             ["facebook", "Facebook"],
           ].map(([slug, label]) => (
-            <a key={slug} href={"/platforms/" + slug} className="rounded-xl border border-slate-600 bg-slate-800 px-3 py-3 text-center font-semibold hover:border-cyan-300">
+            <a
+              key={slug}
+              href={"/platforms/" + slug}
+              className="rounded-xl border border-slate-600 bg-slate-800 px-3 py-3 text-center font-semibold hover:border-cyan-300"
+            >
               {label}
             </a>
           ))}
