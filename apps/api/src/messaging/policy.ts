@@ -12,5 +12,8 @@ export function canSendMessage(
   participantBId: string,
   conversationStatus: "OPEN" | "CLOSED",
 ): boolean {
-  return conversationStatus === "OPEN" && canAccessConversation(userId, participantAId, participantBId);
+  return (
+    conversationStatus === "OPEN" &&
+    canAccessConversation(userId, participantAId, participantBId)
+  );
 }
