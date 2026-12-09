@@ -13,7 +13,6 @@ export function canSendMessage(
   conversationStatus: "OPEN" | "CLOSED",
 ): boolean {
   return (
-    conversationStatus === "OPEN" &&
-    canAccessConversation(userId, participantAId, participantBId)
+    conversationStatus === "OPEN" && canAccessConversation(userId, participantAId, participantBId)
   );
 }

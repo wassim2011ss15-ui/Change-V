@@ -23,10 +23,7 @@ export async function registerMessagingRoutes(
     }
     const { page, pageSize } = parsed.data;
     const where: Prisma.ConversationWhereInput = {
-      OR: [
-        { participantAId: request.authUser!.id },
-        { participantBId: request.authUser!.id },
-      ],
+      OR: [{ participantAId: request.authUser!.id }, { participantBId: request.authUser!.id }],
     };
     const [conversations, total] = await Promise.all([
       db.conversation.findMany({
@@ -239,36 +236,33 @@ export async function registerMessagingRoutes(
     },
   );
 
-  app.post<{ Params: { id: string } }>(
-    "/conversations/:id/close",
-    async (request, reply) => {
-      const id = uuidSchema.safeParse(request.params.id);
-      if (!id.success) {
-        return reply.code(400).send({ error: "Invalid conversation id." });
-      }
-      const conversation = await db.conversation.findUnique({
-        where: { id: id.data },
+  app.post<{ Params: { id: string } }>("/conversations/:id/close", async (request, reply) => {
+    const id = uuidSchema.safeParse(request.params.id);
+    if (!id.success) {
+      return reply.code(400).send({ error: "Invalid conversation id." });
+    }
+    const conversation = await db.conversation.findUnique({
+      where: { id: id.data },
+    });
+    if (!conversation) {
+      return reply.code(404).send({ error: "Conversation not found." });
+    }
+    if (
+      !canAccessConversation(
+        request.authUser!.id,
+        conversation.participantAId,
+        conversation.participantBId,
+      )
+    ) {
+      return reply.code(403).send({
+        error: "You cannot close this conversation.",
       });
-      if (!conversation) {
-        return reply.code(404).send({ error: "Conversation not found." });
-      }
-      if (
-        !canAccessConversation(
-          request.authUser!.id,
-          conversation.participantAId,
-          conversation.participantBId,
-        )
-      ) {
-        return reply.code(403).send({
-          error: "You cannot close this conversation.",
-        });
-      }
-      const updated = await db.conversation.update({
-        where: { id: conversation.id },
-        data: { status: "CLOSED" },
-        select: { id: true, status: true },
-      });
-      return { conversation: updated };
-    },
-  );
+    }
+    const updated = await db.conversation.update({
+      where: { id: conversation.id },
+      data: { status: "CLOSED" },
+      select: { id: true, status: true },
+    });
+    return { conversation: updated };
+  });
 }
