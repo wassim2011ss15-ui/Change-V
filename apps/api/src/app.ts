@@ -42,7 +42,7 @@ function cookieOptions(path: string, maxAge: number) {
   return {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "strict" as const,
+    sameSite: (process.env.NODE_ENV === "production" ? "none" : "strict") as "none" | "strict",
     path,
     maxAge,
   };
@@ -130,7 +130,7 @@ async function createSession(
       userAgent: request.headers["user-agent"]?.slice(0, 500),
     },
   });
-  const accessToken = await reply.jwtSign({ sub: userId });
+  const accessToken = await reply.jwtSign({ sub: userId, sid: session.id });
   setAuthCookies(reply, accessToken, refreshToken);
 }
 
@@ -145,7 +145,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   const app = Fastify({ logger: options.logger ?? true });
   app.decorateRequest("authUser", null);
   await app.register(cors, {
-    origin: process.env.WEB_ORIGIN ?? "http://localhost:3000",
+    origin: (process.env.WEB_ORIGIN ?? "http://localhost:3000").split(",").map((origin) => origin.trim()),
     credentials: true,
     methods: ["GET", "POST", "OPTIONS"],
     allowedHeaders: ["content-type"],
@@ -169,15 +169,26 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
 
   // Deny by default: only routes explicitly marked public can skip authentication.
   app.addHook("preHandler", async (request, reply) => {
+    const origin = request.headers.origin;
+    const allowedOrigins = (process.env.WEB_ORIGIN ?? "http://localhost:3000").split(",").map((value) => value.trim());
+    if (origin && !allowedOrigins.includes(origin)) {
+      return reply.code(403).send({ error: "Request origin is not allowed." });
+    }
     if (request.routeOptions.config.public === true) return;
 
     try {
-      const claims = await request.jwtVerify<{ sub: string }>({ onlyCookie: true });
-      const currentUser = await db.user.findUnique({
+      const claims = await request.jwtVerify<{ sub: string; sid: string }>({ onlyCookie: true });
+      const [currentUser, session] = await Promise.all([
+        db.user.findUnique({
         where: { id: claims.sub },
         select: { id: true, role: true, status: true },
-      });
-      if (!currentUser || currentUser.status !== UserStatus.ACTIVE) {
+        }),
+        db.session.findUnique({
+          where: { id: claims.sid },
+          select: { userId: true, revokedAt: true, expiresAt: true },
+        }),
+      ]);
+      if (!currentUser || currentUser.status !== UserStatus.ACTIVE || !session || session.userId !== currentUser.id || session.revokedAt || session.expiresAt <= new Date()) {
         clearAuthCookies(reply);
         return reply.code(401).send({ error: "Authentication required." });
       }
@@ -306,7 +317,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
         clearAuthCookies(reply);
         return reply.code(401).send({ error: "Refresh session has already been rotated." });
       }
-      const accessToken = await reply.jwtSign({ sub: user.id });
+      const accessToken = await reply.jwtSign({ sub: user.id, sid: session.id });
       setAuthCookies(reply, accessToken, nextRefreshToken);
       return { message: "Session refreshed." };
     },
