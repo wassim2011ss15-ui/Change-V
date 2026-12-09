@@ -21,7 +21,9 @@ This roadmap separates the existing demo from work that requires a real backend 
 
 ## Phase 3 — Trust and safety
 - [ ] Design platform-compliant ownership checks without collecting passwords
-- [ ] Add report, block, moderation, and appeal workflows
+- [x] Add report and block workflows
+- [x] Add authenticated moderation decisions with audit records
+- [ ] Add user appeals and a moderator dashboard UI
 - [ ] Add fraud and stolen-account response procedures
 - [ ] Review whether each supported platform permits account transfers
 - [ ] Independent security and legal review before public launch
