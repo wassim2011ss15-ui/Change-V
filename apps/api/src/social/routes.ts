@@ -204,16 +204,19 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
           .code(409)
           .send({ error: "This user has already requested to be your friend." });
       try {
-        const friendRequest = await db.friendRequest.create({ data: { senderId, recipientId } });
-        await db.notification.create({
-          data: {
-            userId: recipientId,
-            type: "FRIEND_REQUEST",
-            title: "Friend request",
-            body: "You received a friend request.",
-            targetType: "friend-request",
-            targetId: friendRequest.id,
-          },
+        const friendRequest = await db.$transaction(async (tx) => {
+          const created = await tx.friendRequest.create({ data: { senderId, recipientId } });
+          await tx.notification.create({
+            data: {
+              userId: recipientId,
+              type: "FRIEND_REQUEST",
+              title: "Friend request",
+              body: "You received a friend request.",
+              targetType: "friend-request",
+              targetId: created.id,
+            },
+          });
+          return created;
         });
         return reply.code(201).send({ friendRequest });
       } catch (error) {
@@ -348,19 +351,36 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
             .code(400)
             .send({ error: "Recipient offer must be a published offer owned by that friend." });
       }
-      const proposal = await db.exchangeProposal.create({
-        data: { senderId, recipientId, senderOfferId, recipientOfferId: recipientOfferId ?? null },
+      const proposal = await db.$transaction(async (tx) => {
+        const [userAId, userBId] = orderedUserPair(senderId, recipientId);
+        const friendship = await tx.friendship.findUnique({
+          where: { userAId_userBId: { userAId, userBId } },
+          select: { id: true },
+        });
+        if (!friendship) return null;
+        const created = await tx.exchangeProposal.create({
+          data: {
+            senderId,
+            recipientId,
+            senderOfferId,
+            recipientOfferId: recipientOfferId ?? null,
+          },
+        });
+        await tx.notification.create({
+          data: {
+            userId: recipientId,
+            type: "EXCHANGE_PROPOSAL",
+            title: "Private exchange proposal",
+            body: "A friend sent you a private exchange proposal.",
+            targetType: "exchange-proposal",
+            targetId: created.id,
+          },
+        });
+        return created;
       });
-      await db.notification.create({
-        data: {
-          userId: recipientId,
-          type: "EXCHANGE_PROPOSAL",
-          title: "Private exchange proposal",
-          body: "A friend sent you a private exchange proposal.",
-          targetType: "exchange-proposal",
-          targetId: proposal.id,
-        },
-      });
+      if (!proposal) {
+        return reply.code(403).send({ error: "Private proposals are only available between friends." });
+      }
       return reply.code(201).send({ proposal });
     },
   );
@@ -375,6 +395,12 @@ export async function registerSocialRoutes(app: FastifyInstance, db: PrismaClien
         select: { id: true, senderId: true },
       });
       if (!proposal) return null;
+      const [userAId, userBId] = orderedUserPair(proposal.senderId, recipientId);
+      const friendship = await tx.friendship.findUnique({
+        where: { userAId_userBId: { userAId, userBId } },
+        select: { id: true },
+      });
+      if (!friendship) return null;
       const changed = await tx.exchangeProposal.updateMany({
         where: { id: proposal.id, recipientId, status: "PENDING" },
         data: { status: "ACCEPTED" },
