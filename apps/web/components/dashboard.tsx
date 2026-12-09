@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 
 const API = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000").replace(/\/$/, "");
 
-type Person = { id: string; profile: { displayName: string; avatarUrl?: string | null } | null };
+type Person = { id: string; role?: "USER" | "MODERATOR" | "ADMIN"; profile: { displayName: string; avatarUrl?: string | null } | null };
+type BlockItem = { id: string; blockedUser: Person };
+type ModerationReport = { id: string; targetType: string; targetId: string; reason: string; status: string; reporter: Person };
 type Offer = {
   id: string;
   title: string;
@@ -36,6 +38,8 @@ export function Dashboard() {
   const [query, setQuery] = useState("");
   const [users, setUsers] = useState<Person[]>([]);
   const [friends, setFriends] = useState<Person[]>([]);
+  const [blocks, setBlocks] = useState<BlockItem[]>([]);
+  const [moderationReports, setModerationReports] = useState<ModerationReport[]>([]);
   const [incoming, setIncoming] = useState<FriendRequest[]>([]);
   const [outgoing, setOutgoing] = useState<FriendRequest[]>([]);
   const [proposalsIn, setProposalsIn] = useState<Proposal[]>([]);
@@ -76,6 +80,16 @@ export function Dashboard() {
             add: "إرسال طلب صداقة",
             friends: "الأصدقاء",
             removeFriend: "إزالة الصديق",
+            block: "حظر",
+            unblock: "إلغاء الحظر",
+            blockedUsers: "المستخدمون المحظورون",
+            moderation: "لوحة الإشراف",
+            loadReports: "تحميل البلاغات",
+            warn: "تحذير",
+            hide: "إخفاء المحتوى",
+            remove: "حذف المحتوى",
+            suspend: "تعليق الحساب",
+            dismiss: "رفض البلاغ",
             incoming: "طلبات واردة",
             outgoing: "طلبات مرسلة",
             accept: "قبول",
@@ -125,6 +139,16 @@ export function Dashboard() {
             add: "Send friend request",
             friends: "Friends",
             removeFriend: "Remove friend",
+            block: "Block",
+            unblock: "Unblock",
+            blockedUsers: "Blocked users",
+            moderation: "Moderation queue",
+            loadReports: "Load reports",
+            warn: "Warn",
+            hide: "Hide content",
+            remove: "Remove content",
+            suspend: "Suspend account",
+            dismiss: "Dismiss report",
             incoming: "Incoming requests",
             outgoing: "Sent requests",
             accept: "Accept",
@@ -181,7 +205,7 @@ export function Dashboard() {
   }, []);
 
   const refresh = useCallback(async () => {
-    const [meData, friendData, requestData, proposalData, offerData, notificationData] =
+    const [meData, friendData, requestData, proposalData, offerData, notificationData, blockData] =
       await Promise.all([
         call<{ user: Person }>("/auth/me"),
         call<{ friends: Person[] }>("/friends"),
@@ -189,9 +213,11 @@ export function Dashboard() {
         call<{ incoming: Proposal[]; outgoing: Proposal[] }>("/exchange-proposals"),
         call<{ offers: Offer[] }>("/offers?page=1&pageSize=50"),
         call<{ notifications: NotificationItem[]; unreadCount: number }>("/notifications"),
+        call<{ blocks: BlockItem[] }>("/blocks"),
       ]);
     setMe(meData.user);
     setFriends(friendData.friends);
+    setBlocks(blockData.blocks);
     setIncoming(requestData.incoming);
     setOutgoing(requestData.outgoing);
     setProposalsIn(proposalData.incoming);
@@ -233,6 +259,38 @@ export function Dashboard() {
       await call("/friend-requests", { method: "POST", body: JSON.stringify({ recipientId: id }) });
       setNotice(ar ? "تم إرسال طلب الصداقة." : "Friend request sent.");
       await refresh();
+    });
+  }
+
+  async function blockUser(id: string) {
+    await run(async () => {
+      await call("/blocks", { method: "POST", body: JSON.stringify({ blockedUserId: id }) });
+      await refresh();
+    });
+  }
+
+  async function unblockUser(id: string) {
+    await run(async () => {
+      await call("/blocks/" + id, { method: "DELETE" });
+      await refresh();
+    });
+  }
+
+  async function loadModerationReports() {
+    await run(async () => {
+      const result = await call<{ reports: ModerationReport[] }>("/moderation/reports");
+      setModerationReports(result.reports);
+    });
+  }
+
+  async function moderateReport(id: string, action: string) {
+    await run(async () => {
+      await call("/moderation/reports/" + id + "/actions", {
+        method: "POST",
+        body: JSON.stringify({ action, reason: "Reviewed by the moderation team." }),
+      });
+      const result = await call<{ reports: ModerationReport[] }>("/moderation/reports");
+      setModerationReports(result.reports);
     });
   }
 
@@ -479,6 +537,31 @@ export function Dashboard() {
           <p className="text-sm text-slate-500">{t.noItems}</p>
         )}
       </section>
+      {(me.role === "MODERATOR" || me.role === "ADMIN") && (
+        <section className={section + " mb-5"}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-bold">{t.moderation}</h2>
+            <button disabled={busy} className={secondary} onClick={() => void loadModerationReports()}>{t.loadReports}</button>
+          </div>
+          <ul className="mt-4 space-y-3">
+            {moderationReports.map((report) => (
+              <li key={report.id} className="rounded-xl bg-slate-800 p-3">
+                <p className="font-semibold">{report.targetType} · {report.reason}</p>
+                <p className="text-xs text-slate-400">{display(report.reporter)} · {report.status}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button disabled={busy} className={secondary} onClick={() => void moderateReport(report.id, "WARNING")}>{t.warn}</button>
+                  {report.targetType !== "USER" && <>
+                    <button disabled={busy} className={secondary} onClick={() => void moderateReport(report.id, "HIDE_CONTENT")}>{t.hide}</button>
+                    <button disabled={busy} className={secondary} onClick={() => void moderateReport(report.id, "REMOVE_CONTENT")}>{t.remove}</button>
+                  </>}
+                  {report.targetType === "USER" && <button disabled={busy} className={secondary} onClick={() => void moderateReport(report.id, "SUSPEND_USER")}>{t.suspend}</button>}
+                  <button disabled={busy} className={secondary} onClick={() => void moderateReport(report.id, "DISMISS_REPORT")}>{t.dismiss}</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="grid gap-5 lg:grid-cols-2">
         <section className={section}>
           <h2 className="mb-4 text-xl font-bold">{t.search}</h2>
@@ -518,6 +601,9 @@ export function Dashboard() {
                     className={secondary}
                   >
                     {t.report}
+                  </button>
+                  <button disabled={busy} onClick={() => void blockUser(user.id)} className={secondary}>
+                    {t.block}
                   </button>
                 </div>
               </li>
@@ -647,6 +733,19 @@ export function Dashboard() {
           ) : (
             <p className="text-sm text-slate-500">{t.noItems}</p>
           )}
+        </section>
+        <section className={section}>
+          <h2 className="mb-4 text-xl font-bold">{t.blockedUsers}</h2>
+          {blocks.length ? (
+            <ul className="space-y-2">
+              {blocks.map((item) => (
+                <li key={item.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-800 p-3">
+                  <span>{display(item.blockedUser)}</span>
+                  <button disabled={busy} className={secondary} onClick={() => void unblockUser(item.blockedUser.id)}>{t.unblock}</button>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-slate-500">{t.noItems}</p>}
         </section>
         <section className={section}>
           <h2 className="mb-4 text-xl font-bold">{t.incoming}</h2>
