@@ -92,7 +92,9 @@ export function PlatformPage({ platform }: { platform: string }) {
         };
         if (!response.ok) throw new Error(data.error ?? "Could not load offers.");
         if (active) {
-          setOffers((current) => page === 1 ? data.offers ?? [] : [...current, ...(data.offers ?? [])]);
+          setOffers((current) =>
+            page === 1 ? (data.offers ?? []) : [...current, ...(data.offers ?? [])],
+          );
           setTotalPages(data.pagination?.totalPages ?? 1);
         }
       })
