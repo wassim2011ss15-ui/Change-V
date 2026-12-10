@@ -104,15 +104,17 @@ export function PlatformPage({ platform }: { platform: string }) {
   if (!key) {
     return (
       <main className="mx-auto max-w-2xl p-8 text-white">
-        Platform not found. <a className="underline" href="/">Back</a>
+        Platform not found.{" "}
+        <a className="underline" href="/">
+          Back
+        </a>
       </main>
     );
   }
 
   const item = platforms[key];
   const ar = lang === "ar";
-  const platformName = (value: string) =>
-    platforms[value as Platform]?.en ?? value;
+  const platformName = (value: string) => platforms[value as Platform]?.en ?? value;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -177,37 +179,84 @@ export function PlatformPage({ platform }: { platform: string }) {
             ? "أدخل معلومات العرض والمعرّف العام الخاص بهذه المنصة."
             : "Add your offer details and the public identifier for this platform."}
         </p>
-        {error && <p role="alert" className="mb-3 rounded-xl bg-red-950 p-3 text-red-200">{error}</p>}
-        {notice && <p role="status" className="mb-3 rounded-xl bg-emerald-950 p-3 text-emerald-200">{notice}</p>}
+        {error && (
+          <p role="alert" className="mb-3 rounded-xl bg-red-950 p-3 text-red-200">
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p role="status" className="mb-3 rounded-xl bg-emerald-950 p-3 text-emerald-200">
+            {notice}
+          </p>
+        )}
         <form onSubmit={submit} className="space-y-4">
           <label className="block text-sm">
             {ar ? "عنوان العرض" : "Offer title"}
-            <input required minLength={3} maxLength={120} value={title}
-              onChange={(e) => setTitle(e.target.value)} className={input} />
+            <input
+              required
+              minLength={3}
+              maxLength={120}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className={input}
+            />
           </label>
           <label className="block text-sm">
             {ar ? "وصف العرض" : "Offer description"}
-            <textarea required minLength={10} maxLength={1700} value={description}
-              onChange={(e) => setDescription(e.target.value)} className={input} rows={4} />
+            <textarea
+              required
+              minLength={10}
+              maxLength={1700}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className={input}
+              rows={4}
+            />
           </label>
           <label className="block text-sm">
             {ar ? item.labelAr : item.labelEn}
-            <input required minLength={2} maxLength={100} value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)} className={input}
-              placeholder={key === "tiktok" || key === "instagram" ? "@username" : key === "facebook" ? "https://facebook.com/…" : ""} />
-            <span className="mt-1 block text-xs text-slate-400">{ar ? item.hintAr : item.hintEn}</span>
+            <input
+              required
+              minLength={2}
+              maxLength={100}
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              className={input}
+              placeholder={
+                key === "tiktok" || key === "instagram"
+                  ? "@username"
+                  : key === "facebook"
+                    ? "https://facebook.com/…"
+                    : ""
+              }
+            />
+            <span className="mt-1 block text-xs text-slate-400">
+              {ar ? item.hintAr : item.hintEn}
+            </span>
           </label>
           <label className="block text-sm">
             {ar ? "المنصة المطلوبة (اختياري)" : "Desired platform (optional)"}
-            <select value={desiredPlatform} onChange={(e) => setDesiredPlatform(e.target.value)} className={input}>
+            <select
+              value={desiredPlatform}
+              onChange={(e) => setDesiredPlatform(e.target.value)}
+              className={input}
+            >
               <option value="">—</option>
-              {Object.keys(platforms).filter((p) => p !== key).map((p) => (
-                <option key={p} value={p}>{platforms[p as Platform].en}</option>
-              ))}
+              {Object.keys(platforms)
+                .filter((p) => p !== key)
+                .map((p) => (
+                  <option key={p} value={p}>
+                    {platforms[p as Platform].en}
+                  </option>
+                ))}
             </select>
           </label>
           <label className="flex items-start gap-2 text-xs text-amber-200">
-            <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={accepted}
+              onChange={(e) => setAccepted(e.target.checked)}
+            />
             {ar
               ? "أوافق على شروط المنصة وأفهم أن المعرّف لا يثبت ملكية الحساب. لن أشارك كلمات مرور أو رموز تحقق أو بيانات استرجاع."
               : "I agree to follow platform rules. This identifier does not prove ownership. I will not share passwords, verification codes, or recovery details."}
@@ -220,9 +269,13 @@ export function PlatformPage({ platform }: { platform: string }) {
       <section className="rounded-2xl border border-slate-700 bg-slate-900 p-6">
         <h2 className="mb-4 text-xl font-bold">{ar ? "العروض المنشورة" : "Published offers"}</h2>
         {offersLoading ? (
-          <p className="text-sm text-slate-400">{ar ? "جارٍ تحميل العروض..." : "Loading offers..."}</p>
+          <p className="text-sm text-slate-400">
+            {ar ? "جارٍ تحميل العروض..." : "Loading offers..."}
+          </p>
         ) : offersError ? (
-          <p role="alert" className="text-sm text-red-300">{offersError}</p>
+          <p role="alert" className="text-sm text-red-300">
+            {offersError}
+          </p>
         ) : offers.length ? (
           <ul className="space-y-3">
             {offers.map((offer) => (
@@ -232,18 +285,27 @@ export function PlatformPage({ platform }: { platform: string }) {
                   <span className="text-xs text-cyan-300">
                     {offer.desiredPlatform
                       ? (ar ? "يريد: " : "Wants: ") + platformName(offer.desiredPlatform)
-                      : ar ? "بدون منصة مطلوبة" : "No desired platform"}
+                      : ar
+                        ? "بدون منصة مطلوبة"
+                        : "No desired platform"}
                   </span>
                 </div>
-                <p className="mt-2 whitespace-pre-wrap text-sm text-slate-300">{offer.description}</p>
+                <p className="mt-2 whitespace-pre-wrap text-sm text-slate-300">
+                  {offer.description}
+                </p>
                 <p className="mt-3 text-xs text-slate-400">
-                  {offer.owner.profile?.displayName ?? "CHANGE V user"} · {new Date(offer.createdAt).toLocaleDateString(ar ? "ar" : "en")}
+                  {offer.owner.profile?.displayName ?? "CHANGE V user"} ·{" "}
+                  {new Date(offer.createdAt).toLocaleDateString(ar ? "ar" : "en")}
                 </p>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-slate-500">{ar ? "لا توجد عروض منشورة لهذه المنصة بعد." : "No offers have been published for this platform yet."}</p>
+          <p className="text-sm text-slate-500">
+            {ar
+              ? "لا توجد عروض منشورة لهذه المنصة بعد."
+              : "No offers have been published for this platform yet."}
+          </p>
         )}
       </section>
     </main>
