@@ -150,7 +150,7 @@ export function PlatformPage({ platform }: { platform: string }) {
             <input
               required
               minLength={3}
-              maxLength={120}
+              maxLength={100}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className={input}
@@ -161,7 +161,7 @@ export function PlatformPage({ platform }: { platform: string }) {
             <textarea
               required
               minLength={10}
-              maxLength={1800}
+              maxLength={1700}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className={input}
