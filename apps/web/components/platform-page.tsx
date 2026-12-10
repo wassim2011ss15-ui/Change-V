@@ -71,6 +71,8 @@ export function PlatformPage({ platform }: { platform: string }) {
   const [offersLoading, setOffersLoading] = useState(true);
   const [offersError, setOffersError] = useState("");
   const [reloadOffers, setReloadOffers] = useState(0);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const valid = Object.prototype.hasOwnProperty.call(platforms, platform);
   const key = valid ? (platform as Platform) : null;
 
@@ -79,16 +81,20 @@ export function PlatformPage({ platform }: { platform: string }) {
     let active = true;
     setOffersLoading(true);
     setOffersError("");
-    fetch(API + "/offers?platform=" + encodeURIComponent(key) + "&page=1&pageSize=20", {
+    fetch(API + "/offers?platform=" + encodeURIComponent(key) + "&page=" + page + "&pageSize=20", {
       credentials: "include",
     })
       .then(async (response) => {
         const data = (await response.json().catch(() => ({}))) as {
           offers?: Offer[];
           error?: string;
+          pagination?: { totalPages?: number };
         };
         if (!response.ok) throw new Error(data.error ?? "Could not load offers.");
-        if (active) setOffers(data.offers ?? []);
+        if (active) {
+          setOffers((current) => page === 1 ? data.offers ?? [] : [...current, ...(data.offers ?? [])]);
+          setTotalPages(data.pagination?.totalPages ?? 1);
+        }
       })
       .catch((reason: unknown) => {
         if (active) setOffersError(reason instanceof Error ? reason.message : "Request failed.");
@@ -99,7 +105,7 @@ export function PlatformPage({ platform }: { platform: string }) {
     return () => {
       active = false;
     };
-  }, [key, reloadOffers]);
+  }, [key, page, reloadOffers]);
 
   if (!key) {
     return (
@@ -144,6 +150,7 @@ export function PlatformPage({ platform }: { platform: string }) {
       setDescription("");
       setIdentifier("");
       setAccepted(false);
+      setPage(1);
       setReloadOffers((value) => value + 1);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Request failed.");
@@ -306,6 +313,15 @@ export function PlatformPage({ platform }: { platform: string }) {
               ? "لا توجد عروض منشورة لهذه المنصة بعد."
               : "No offers have been published for this platform yet."}
           </p>
+        )}
+        {!offersLoading && !offersError && page < totalPages && (
+          <button
+            type="button"
+            onClick={() => setPage((current) => current + 1)}
+            className="mt-4 rounded-xl border border-slate-600 px-4 py-2 text-sm font-semibold hover:border-cyan-300"
+          >
+            {ar ? "تحميل المزيد" : "Load more"}
+          </button>
         )}
       </section>
     </main>
