@@ -56,6 +56,7 @@ export function Dashboard() {
   const [offerTitle, setOfferTitle] = useState("");
   const [offerDescription, setOfferDescription] = useState("");
   const [offerPlatform, setOfferPlatform] = useState("efootball");
+  const [platformIdentifier, setPlatformIdentifier] = useState("");
   const [desiredPlatform, setDesiredPlatform] = useState("");
   const [termsAcknowledged, setTermsAcknowledged] = useState(false);
   const [conversationId, setConversationId] = useState("");
@@ -90,6 +91,9 @@ export function Dashboard() {
             offerDescription: "صف العرض",
             platform: "المنصة",
             desiredPlatform: "المنصة المطلوبة (اختياري)",
+            platformIdentifier: "معرّف الحساب العام",
+            platformIdentifierHint:
+              "أدخل اسم المستخدم أو معرّف اللاعب العام فقط، دون بريد الدخول أو كلمة المرور.",
             publish: "نشر العرض",
             publicOffers: "العروض العامة",
             terms: "أفهم شروط المنصة وأن الإعلان لا يثبت ملكية الحساب.",
@@ -142,6 +146,9 @@ export function Dashboard() {
             offerDescription: "Describe your offer",
             platform: "Platform",
             desiredPlatform: "Desired platform (optional)",
+            platformIdentifier: "Public account identifier",
+            platformIdentifierHint:
+              "Enter only a public username or player ID — never a login email or password.",
             publish: "Publish offer",
             publicOffers: "Public offers",
             terms: "I understand platform rules and that listings do not prove ownership.",
@@ -289,12 +296,20 @@ export function Dashboard() {
           platform: offerPlatform,
           ...(desiredPlatform ? { desiredPlatform } : {}),
           title: offerTitle,
-          description: offerDescription,
+          description: [
+            offerDescription.trim(),
+            platformIdentifier.trim()
+              ? `${ar ? "المعرّف العام" : "Public identifier"}: ${platformIdentifier.trim()}`
+              : "",
+          ]
+            .filter(Boolean)
+            .join("\n\n"),
           termsAcknowledged,
         }),
       });
       setOfferTitle("");
       setOfferDescription("");
+      setPlatformIdentifier("");
       setDesiredPlatform("");
       setTermsAcknowledged(false);
       setNotice(ar ? "تم نشر العرض." : "Offer published.");
@@ -509,6 +524,26 @@ export function Dashboard() {
           <p className="text-sm text-slate-500">{t.noItems}</p>
         )}
       </section>
+      <section className={section + " mb-5"}>
+        <h2 className="mb-3 text-xl font-bold">{ar ? "صفحات المنصات" : "Platform pages"}</h2>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+          {[
+            ["efootball", "eFootball"],
+            ["freefire", "Free Fire"],
+            ["tiktok", "TikTok"],
+            ["instagram", "Instagram"],
+            ["facebook", "Facebook"],
+          ].map(([slug, label]) => (
+            <a
+              key={slug}
+              href={"/platforms/" + slug}
+              className="rounded-xl border border-slate-600 bg-slate-800 px-3 py-3 text-center font-semibold hover:border-cyan-300"
+            >
+              {label}
+            </a>
+          ))}
+        </div>
+      </section>
       <div className="grid gap-5 lg:grid-cols-2">
         <section className={section}>
           <h2 className="mb-4 text-xl font-bold">{t.search}</h2>
@@ -577,12 +612,49 @@ export function Dashboard() {
             <textarea
               required
               minLength={10}
-              maxLength={2000}
+              maxLength={1800}
               value={offerDescription}
               onChange={(e) => setOfferDescription(e.target.value)}
               className="w-full rounded-xl border border-slate-600 bg-slate-950 p-3"
               placeholder={t.offerDescription}
             />
+            <label className="block text-sm">
+              {offerPlatform === "efootball"
+                ? ar
+                  ? "معرّف لاعب eFootball"
+                  : "eFootball Player ID"
+                : offerPlatform === "freefire"
+                  ? ar
+                    ? "معرّف لاعب Free Fire (UID)"
+                    : "Free Fire Player UID"
+                  : offerPlatform === "tiktok"
+                    ? ar
+                      ? "اسم مستخدم TikTok العام"
+                      : "Public TikTok username"
+                    : offerPlatform === "instagram"
+                      ? ar
+                        ? "اسم مستخدم Instagram العام"
+                        : "Public Instagram username"
+                      : ar
+                        ? "رابط الملف العام على Facebook"
+                        : "Public Facebook profile URL"}
+              <input
+                required
+                minLength={2}
+                maxLength={120}
+                value={platformIdentifier}
+                onChange={(e) => setPlatformIdentifier(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-600 bg-slate-950 p-3"
+                placeholder={
+                  offerPlatform === "efootball"
+                    ? "eFootball Player ID"
+                    : offerPlatform === "freefire"
+                      ? "Free Fire UID"
+                      : "@username or public profile URL"
+                }
+              />
+              <span className="mt-1 block text-xs text-amber-200">{t.platformIdentifierHint}</span>
+            </label>
             <label className="block text-sm">
               {t.platform}
               <select
